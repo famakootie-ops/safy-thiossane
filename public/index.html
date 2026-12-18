@@ -338,7 +338,8 @@ async function loadCloud(){loading('Chargement des données…');let empty=false
     cloudReady=true;if(empty)await pushCloud();syncState('ok')}
   catch(e){toast('Connexion impossible : données de cet appareil affichées');syncState('off');setTimeout(()=>{if(!cloudReady)loadCloud()},20000)}
   loading();render();if(!window._pullI)window._pullI=setInterval(pullCloud,45000)}
-function showLogin(msg){document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
+function brandHeader(){document.getElementById('hname').textContent=S.set.nom;const lg=document.getElementById('hlogo');if(lg&&S.set.logo)lg.src=S.set.logo}
+function showLogin(msg){brandHeader();document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
   document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">Connexion</h2>
   <div class="muted" style="margin-bottom:6px">Espace de gestion de l'atelier ${esc(S.set.nom)}</div>
   <label>E-mail</label><input id="lgE" type="email" inputmode="email" autocomplete="username">
@@ -354,7 +355,7 @@ function importData(file){if(!file)return;const r=new FileReader();r.onload=()=>
     if(!d||!Array.isArray(d.factures)||!d.set)throw 0;
     if(!confirm('Remplacer toutes les données actuelles par celles de ce fichier ('+d.factures.length+' factures, '+(d.commandes||[]).length+' commandes) ?'))return;
     S=d;prep();save();toast('Sauvegarde importée ✔');go('accueil')}catch(e){toast('Fichier de sauvegarde non reconnu')}};r.readAsText(file)}
-function showSetPassword(){document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
+function showSetPassword(){brandHeader();document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
   document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">Choisissez votre mot de passe</h2>
   <div class="muted">Au moins 8 caractères. Il vous servira à vous connecter sur tous vos appareils.</div>
   <label>Nouveau mot de passe</label><input id="np1" type="password" autocomplete="new-password">
