@@ -342,12 +342,13 @@ function brandHeader(){document.getElementById('hname').textContent=S.set.nom;co
 function showLogin(msg){brandHeader();document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
   document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">Connexion</h2>
   <div class="muted" style="margin-bottom:6px">Espace de gestion de l'atelier ${esc(S.set.nom)}</div>
-  <label>E-mail</label><input id="lgE" type="email" inputmode="email" autocomplete="username">
+  <label>Numéro de téléphone</label><input id="lgE" type="tel" inputmode="tel" autocomplete="username" placeholder="77 123 45 67">
   <label>Mot de passe</label><input id="lgP" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
-  <button class="btn" onclick="doLogin()">Se connecter</button><button class="btn ghost" onclick="forgotPw()">Mot de passe oublié ?</button><div id="lgErr" class="muted" style="color:var(--warn);margin-top:8px">${msg?esc(msg):''}</div></div>`}
-async function doLogin(){const e=document.getElementById('lgE').value.trim(),p=document.getElementById('lgP').value;if(!e||!p)return;
+  <button class="btn" onclick="doLogin()">Se connecter</button><div class="muted" style="margin-top:10px;text-align:center">Mot de passe oublié ? Contactez Fama.</div><div id="lgErr" class="muted" style="color:var(--warn);margin-top:8px">${msg?esc(msg):''}</div></div>`}
+function loginId(v){v=String(v||'').trim();if(v.includes('@'))return v.toLowerCase();let n=v.replace(/\D/g,'');if(n.startsWith('00'))n=n.slice(2);if(n.length===9)n='221'+n;return n?n+'@tel.safy-thiossane.app':''}
+async function doLogin(){const e=loginId(document.getElementById('lgE').value),p=document.getElementById('lgP').value;if(!e||!p)return;
   loading('Connexion…');const {data,error}=await sb.auth.signInWithPassword({email:e,password:p});loading();
-  if(error){document.getElementById('lgErr').textContent='E-mail ou mot de passe incorrect.';return}
+  if(error){document.getElementById('lgErr').textContent='Numéro ou mot de passe incorrect.';return}
   document.getElementById('role').style.display='';if(await applyUser(data.session))await loadCloud()}
 async function logout(){if(dirty||saving){toast('Synchronisation en cours, réessayez dans un instant');pushCloud();return}
   await sb.auth.signOut();cloudReady=false;location.reload()}
