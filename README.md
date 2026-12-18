@@ -17,3 +17,7 @@ Site web (installable sur téléphone) : commandes sur mesure, boutique, facture
 2. Authentication > Sign In / Providers : désactiver « Allow new users to sign up ».
 3. Authentication > Users : créer les comptes de la propriétaire et de la gérante.
 4. Copier l'URL du projet et la clé publique (anon / publishable) dans `public/config.js`.
+
+## En ligne
+- Site : https://safy-thiossane.pages.dev
+- Supabase : projet `safy-thiossane` (organisation SAFY THIOSSANE)
