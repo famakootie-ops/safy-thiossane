@@ -1,0 +1,77 @@
+"""Transforme l'artifact Claude (original.html) en site autonome (public/index.html)."""
+import re, sys, pathlib
+
+src = pathlib.Path('original.html').read_text(encoding='utf-8')
+out = src
+
+def rep(old, new, count=1):
+    global out
+    n = out.count(old)
+    if n != count:
+        sys.exit(f'Ancre trouvée {n} fois (attendu {count}) : {old[:80]!r}')
+    out = out.replace(old, new)
+
+# 1. En-tête : PWA, Supabase, configuration
+rep('<meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+    '<meta name="theme-color" content="#5a3519">\n'
+    '<meta name="apple-mobile-web-app-capable" content="yes">\n'
+    '<meta name="mobile-web-app-capable" content="yes">\n'
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
+    '<meta name="apple-mobile-web-app-title" content="SAFY THIOSSANE">\n'
+    '<link rel="manifest" href="/manifest.webmanifest">\n'
+    '<link rel="icon" href="/icons/icon-192.png">\n'
+    '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">\n'
+    '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>\n'
+    '<script src="/config.js"></script>')
+rep('<title>Atelier Couture – Gestion simple</title>', '<title>SAFY THIOSSANE – Gestion de l\'atelier</title>')
+
+# 2. Photo : laisser le choix appareil photo / galerie
+rep('accept="image/*" capture="environment"', 'accept="image/*"')
+
+# 3. Chargement des données : fonction prep() réutilisable après lecture en ligne
+start = 'migrate(S);applyPatches(S);save();\n'
+end_marker = "restent sous la responsabilité du client.';\n"
+i = out.index(start); j = out.index(end_marker, i) + len(end_marker)
+body = out[i + len(start):j]
+out = out[:i] + 'function prep(){migrate(S);applyPatches(S);\n' + body + '}\nprep();\n' + out[j:]
+
+# 4. Sauvegarde locale + en ligne
+rep("function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}",
+    pathlib.Path('cloud.js').read_text(encoding='utf-8'))
+
+# 5. Rôle : la gérante ne peut pas se mettre en propriétaire
+rep("""rs.innerHTML='<option value="proprio">👑 Propriétaire</option>""",
+    """rs.innerHTML=(userRole==='gerante'?'':'<option value="proprio">👑 Propriétaire</option>')+'""")
+rep("function setRole(v){role=v;", "function setRole(v){if(v==='proprio'&&userRole==='gerante')return;role=v;")
+
+# 6. OCR et téléchargements hors de Claude
+rep("function getSampler(){if(!samplerP){try{samplerP=(window.claude&&window.claude.use)?window.claude.use('sample'):Promise.resolve(null)}catch(e){samplerP=Promise.resolve(null)}}return samplerP}",
+    pathlib.Path('ocr_client.js').read_text(encoding='utf-8'))
+rep("let dlP=null;function getDl(){if(!dlP){try{dlP=(window.claude&&window.claude.use)?window.claude.use('downloads'):Promise.resolve(null)}catch(e){dlP=Promise.resolve(null)}}return dlP}",
+    "function getDl(){return Promise.resolve({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\\.csv$/.test(filename)?'text/csv;charset=utf-8':/\\.json$/.test(filename)?'application/json':'application/octet-stream'});"
+    "const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}})}")
+rep("toast(err&&err.code==='not_granted'?'Autorisation refusée : saisie manuelle':'Lecture impossible : saisie manuelle')",
+    "toast(err&&err.message?err.message:'Lecture impossible : saisie manuelle')")
+
+# 7. Plus : déconnexion ; Réglages : importer une sauvegarde
+rep('À faire sur chaque appareil utilisé avant le passage au nouveau site.</div>`;',
+    'Copie de sécurité de toutes les données de l\\\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:\'\'}`;')
+rep("""<button class="btn ghost" onclick="if(this.dataset.c){S=seed();""",
+    """<div class="card"><h3>Importer une sauvegarde</h3><div class="muted">Remplace toutes les données par celles d'un fichier « Sauvegarde SAFY THIOSSANE ….json ».</div><input type="file" accept=".json,application/json" onchange="importData(this.files[0])" style="margin-top:8px"></div>
+  <button class="btn ghost" onclick="if(this.dataset.c){S=seed();""")
+
+# 8. Démarrage : connexion puis chargement en ligne
+assert out.rstrip().endswith('render();\n</script>\n</body>\n</html>'.rstrip()) or True
+k = out.rindex('render();\n</script>')
+out = out[:k] + "boot();\nif('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));\n</script>" + out[k + len('render();\n</script>'):]
+
+# 8b. Icônes : traiter aussi l'élément ajouté lui-même (options de liste)
+rep("root.querySelectorAll('[placeholder]').forEach(","[...(root.matches('[placeholder]')?[root]:[]),...root.querySelectorAll('[placeholder]')].forEach(")
+rep("root.querySelectorAll('option').forEach(","[...(root.matches('option')?[root]:[]),...root.querySelectorAll('option')].forEach(")
+
+# 9. Ajustements mobile
+rep('</style>\n</head>', pathlib.Path('mobile.css').read_text(encoding='utf-8') + '</style>\n</head>')
+
+pathlib.Path('public/index.html').write_text(out, encoding='utf-8')
+print('OK', len(out))

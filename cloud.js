@@ -1,0 +1,70 @@
+// ---------- Données en ligne (Supabase) ----------
+const CFG=window.SAFY_CONFIG||{};
+let sb=null,cloudReady=false,cloudVer=0,saveT=null,saving=false,dirty=false,retryT=null,userEmail='',userRole='';
+try{if(window.supabase&&CFG.supabaseUrl&&CFG.supabaseKey)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey)}catch(e){sb=null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  if(sb&&cloudReady){dirty=true;clearTimeout(saveT);saveT=setTimeout(pushCloud,700)}}
+async function fetchCloud(){const {data,error}=await sb.from('etat').select('data,version').eq('id',1).maybeSingle();if(error)throw error;return data}
+async function pushCloud(){if(!sb||!cloudReady)return;if(saving){clearTimeout(saveT);saveT=setTimeout(pushCloud,500);return}
+  saving=true;dirty=false;let res;
+  try{res=await sb.rpc('sauver_etat',{p_data:S,p_version:cloudVer})}catch(e){res={error:e}}
+  saving=false;
+  if(res.error){dirty=true;syncState('off');clearTimeout(retryT);retryT=setTimeout(pushCloud,15000);return}
+  if(res.data===-1){// une autre utilisatrice a enregistré entre-temps
+    try{const r=await fetchCloud();if(r&&r.data){S=r.data;cloudVer=r.version;prep();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}catch(e){}
+    syncState('ok');toast('Données mises à jour depuis un autre appareil : vérifiez votre dernière saisie');render();return}
+  cloudVer=res.data;syncState('ok');if(dirty){clearTimeout(saveT);saveT=setTimeout(pushCloud,300)}}
+const FORM_VIEWS=['achatForm','commandeForm','modeleForm','vente','factureForm','tissusCmd','mesures','factCmd'];
+async function pullCloud(){if(!sb||!cloudReady||dirty||saving||document.hidden)return;
+  try{const r=await fetchCloud();if(r&&r.version>cloudVer){if(FORM_VIEWS.includes(view))return;S=r.data;cloudVer=r.version;prep();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}syncState('ok')}catch(e){syncState('off')}}
+function syncState(s){const h=document.getElementById('hsub');if(!h)return;h.dataset.sync=s}
+window.addEventListener('online',()=>{if(dirty)pushCloud();else pullCloud()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullCloud()});
+window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}});
+async function applyUser(session){userEmail=(session&&session.user&&session.user.email||'').toLowerCase();
+  try{const {data}=await sb.from('membres').select('role').maybeSingle();userRole=data&&data.role||''}catch(e){userRole=''}
+  if(!userRole){await sb.auth.signOut();showLogin('Ce compte n\'a pas accès à l\'atelier.');return false}
+  if(userRole==='gerante'&&role==='proprio')role='gerante';return true}
+async function boot(){if(!sb){render();return}
+  const setPw=/type=(invite|recovery|signup)/.test(location.hash);
+  let session=null;try{session=(await sb.auth.getSession()).data.session}catch(e){}
+  if(session&&setPw){history.replaceState(null,'',location.pathname);showSetPassword();return}
+  if(!session){showLogin(/error_code=otp_expired/.test(location.hash)?'Ce lien a expiré : demandez-en un nouveau avec « Mot de passe oublié ».':'');return}
+  if(await applyUser(session))await loadCloud()}
+async function loadCloud(){loading('Chargement des données…');let empty=false;
+  try{const r=await fetchCloud();
+    if(r&&r.data&&r.data.factures){S=r.data;cloudVer=r.version;prep();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}else{empty=true;cloudVer=0}
+    cloudReady=true;if(empty)await pushCloud();syncState('ok')}
+  catch(e){toast('Connexion impossible : données de cet appareil affichées');syncState('off');setTimeout(()=>{if(!cloudReady)loadCloud()},20000)}
+  loading();render();if(!window._pullI)window._pullI=setInterval(pullCloud,45000)}
+function showLogin(msg){document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
+  document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">Connexion</h2>
+  <div class="muted" style="margin-bottom:6px">Espace de gestion de l'atelier ${esc(S.set.nom)}</div>
+  <label>E-mail</label><input id="lgE" type="email" inputmode="email" autocomplete="username">
+  <label>Mot de passe</label><input id="lgP" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+  <button class="btn" onclick="doLogin()">Se connecter</button><button class="btn ghost" onclick="forgotPw()">Mot de passe oublié ?</button><div id="lgErr" class="muted" style="color:var(--warn);margin-top:8px">${msg?esc(msg):''}</div></div>`}
+async function doLogin(){const e=document.getElementById('lgE').value.trim(),p=document.getElementById('lgP').value;if(!e||!p)return;
+  loading('Connexion…');const {data,error}=await sb.auth.signInWithPassword({email:e,password:p});loading();
+  if(error){document.getElementById('lgErr').textContent='E-mail ou mot de passe incorrect.';return}
+  document.getElementById('role').style.display='';if(await applyUser(data.session))await loadCloud()}
+async function logout(){if(dirty||saving){toast('Synchronisation en cours, réessayez dans un instant');pushCloud();return}
+  await sb.auth.signOut();cloudReady=false;location.reload()}
+function importData(file){if(!file)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);const d=o&&o.data?o.data:o;
+    if(!d||!Array.isArray(d.factures)||!d.set)throw 0;
+    if(!confirm('Remplacer toutes les données actuelles par celles de ce fichier ('+d.factures.length+' factures, '+(d.commandes||[]).length+' commandes) ?'))return;
+    S=d;prep();save();toast('Sauvegarde importée ✔');go('accueil')}catch(e){toast('Fichier de sauvegarde non reconnu')}};r.readAsText(file)}
+function showSetPassword(){document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
+  document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">Choisissez votre mot de passe</h2>
+  <div class="muted">Au moins 8 caractères. Il vous servira à vous connecter sur tous vos appareils.</div>
+  <label>Nouveau mot de passe</label><input id="np1" type="password" autocomplete="new-password">
+  <label>Confirmez</label><input id="np2" type="password" autocomplete="new-password">
+  <button class="btn" onclick="doSetPassword()">Enregistrer</button><div id="npErr" class="muted" style="color:var(--warn);margin-top:8px"></div></div>`}
+async function doSetPassword(){const a=document.getElementById('np1').value,b=document.getElementById('np2').value,er=document.getElementById('npErr');
+  if(a.length<8){er.textContent='8 caractères minimum.';return}if(a!==b){er.textContent='Les deux mots de passe sont différents.';return}
+  loading('Enregistrement…');const {error}=await sb.auth.updateUser({password:a});loading();
+  if(error){er.textContent='Impossible d\'enregistrer : '+error.message;return}
+  toast('Mot de passe enregistré ✔');document.getElementById('role').style.display='';
+  const {data:{session}}=await sb.auth.getSession();if(await applyUser(session))await loadCloud()}
+async function forgotPw(){const e=(document.getElementById('lgE')||{}).value||'';if(!e.trim()){document.getElementById('lgErr').textContent='Saisissez d\'abord votre e-mail ci-dessus.';return}
+  loading('Envoi…');const {error}=await sb.auth.resetPasswordForEmail(e.trim(),{redirectTo:location.origin+'/'});loading();
+  document.getElementById('lgErr').textContent=error?'Envoi impossible, réessayez plus tard.':'Si ce compte existe, un e-mail vient de vous être envoyé pour choisir un nouveau mot de passe.'}

@@ -1,0 +1,23 @@
+/* ===== Site en ligne : téléphone et installation ===== */
+html{-webkit-text-size-adjust:100%}
+header{padding-top:calc(10px + env(safe-area-inset-top))}
+#hsub[data-sync="off"]::after{content:' · hors ligne';color:#ffd9b8;font-weight:700}
+input,select,textarea{font-size:17px}
+.tap,.btn,.chip,nav button{-webkit-tap-highlight-color:transparent}
+@media (max-width:480px){
+  main{padding:12px 10px}
+  header{padding-left:12px;padding-right:12px}
+  header h1{font-size:19px}header small{display:none}
+  #hlogo{height:36px}
+  #role{max-width:40%!important;font-size:13px!important;padding:6px!important}
+  h2{font-size:23px}
+  .card{padding:13px}
+  .kpis{gap:8px}.kpi{padding:10px 11px}.kpi b{font-size:18px}.kpi small{font-size:12px}
+  .big{gap:8px}.big button{padding:14px 6px;font-size:15px}
+  .grid2{grid-template-columns:1fr}
+  .line{grid-template-columns:1fr 74px 40px}
+  .row{gap:8px}.row .s{font-size:13.5px}
+  nav button{font-size:11px}
+  .otable{font-size:13.5px}
+  .ofields{grid-template-columns:1fr}
+}
