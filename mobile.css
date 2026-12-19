@@ -1,3 +1,15 @@
+/* Recherche client */
+.cpick{position:relative}.cplist{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);max-height:320px;overflow:auto}
+.cplist:empty{display:none}.cpi{padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column}.cpi:hover{background:var(--pri2)}
+.cpi span{color:var(--muted);font-size:14px}.cpi.new b{color:var(--pri)}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px}
+/* Tenues terminées */
+.tcard{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 8px;border:1.5px solid var(--line);background:#fffefb;cursor:pointer;border-radius:3px}
+.tcard.on{border-color:var(--ok);background:var(--okbg)}.tcard .t{font-weight:800}.tcard .s{color:var(--muted);font-size:14px}
+.tbox{width:30px;height:30px;flex:none;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;background:#fff;border-radius:3px}
+.tcard.on .tbox{background:var(--ok);border-color:var(--ok)}
+.tbar{position:sticky;bottom:84px;z-index:7;padding:6px 0}.tbar .btn{box-shadow:0 6px 18px rgba(47,125,79,.35)}
+.tx{border:0;background:none;color:inherit;font:inherit;font-weight:800;cursor:pointer;padding:0}
 /* ===== Site en ligne : téléphone et installation ===== */
 html{-webkit-text-size-adjust:100%}
 header{padding-top:calc(10px + env(safe-area-inset-top))}
@@ -15,6 +27,7 @@ input,select,textarea{font-size:17px}
   .kpis{gap:8px}.kpi{padding:10px 11px}.kpi b{font-size:18px}.kpi small{font-size:12px}
   .big{gap:8px}.big button{padding:14px 6px;font-size:15px}
   .grid2{grid-template-columns:1fr}
+  .grid3{grid-template-columns:1fr 1fr}.grid3>div:last-child{grid-column:1/-1}
   .line{grid-template-columns:1fr 74px 40px}
   .row{gap:8px}.row .s{font-size:13.5px}
   nav button{font-size:11px}
