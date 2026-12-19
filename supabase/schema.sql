@@ -78,3 +78,7 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.mdp_change() from public, anon;
 grant execute on function public.mdp_change() to authenticated;
+
+-- Rôles : admin (Fama, vue complète), proprio (factures et suivi, sans comptabilité ni réglages), gerante
+alter table public.membres drop constraint if exists membres_role_check;
+alter table public.membres add constraint membres_role_check check (role in ('admin','proprio','gerante'));

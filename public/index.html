@@ -301,6 +301,7 @@ function quiSaisit(tailleur){if(isT())return tName();const q=isOwner()?'la propr
 function setRole(v){if(v==='proprio'&&userRole==='gerante')return;role=v;try{localStorage.setItem(KEY+'_role',v)}catch(e){}go(isT()?'commandes':'accueil')}
 // ---------- Données en ligne (Supabase) ----------
 const CFG=window.SAFY_CONFIG||{};
+const isAdmin=()=>!sb||userRole==='admin';
 let sb=null,cloudReady=false,cloudVer=0,saveT=null,saving=false,dirty=false,retryT=null,userEmail='',userRole='';
 try{if(window.supabase&&CFG.supabaseUrl&&CFG.supabaseKey)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey)}catch(e){sb=null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
@@ -326,7 +327,7 @@ async function applyUser(session){userEmail=(session&&session.user&&session.user
   let mustChange=false;
   try{const {data}=await sb.from('membres').select('role,doit_changer').maybeSingle();userRole=data&&data.role||'';mustChange=!!(data&&data.doit_changer)}catch(e){userRole=''}
   if(!userRole){await sb.auth.signOut();showLogin('Ce compte n\'a pas accès à l\'atelier.');return false}
-  if(userRole==='gerante'&&role==='proprio')role='gerante';
+  if(userRole==='gerante'&&role==='proprio')role='gerante';if(userRole==='admin'&&role==='gerante')role='proprio';
   if(mustChange){showSetPassword(true);return false}return true}
 async function boot(){if(!sb){render();return}
   const setPw=/type=(invite|recovery|signup)/.test(location.hash);
@@ -466,7 +467,7 @@ function render(){
   if(isT()&&!T_VIEWS.includes(view)){view='commandes';param=null}
   document.getElementById('hname').textContent=S.set.nom;{const lg=document.getElementById('hlogo');if(S.set.logo){if(lg.getAttribute('src')!==S.set.logo)lg.src=S.set.logo}else lg.removeAttribute('src')}
   document.getElementById('hsub').textContent=isT()?'Espace tailleur · '+tName():'Achats · Commandes · Boutique · Factures';
-  if((view==='reglages'||view==='compta')&&!isOwner()){view='plus';param=null}
+  if((view==='reglages'||view==='compta')&&!isAdmin()){view='plus';param=null}
   const rs=document.getElementById('role');rs.innerHTML=(userRole==='gerante'?'':'<option value="proprio">👑 Propriétaire</option>')+'<option value="gerante">👩🏾‍💼 Gérante</option>'+(S.set.accesTailleurs?S.set.tailleurs.map(t=>`<option value="t:${esc(t)}">✂️ ${esc(t)}</option>`).join(''):'');rs.value=role;
   document.getElementById('app').innerHTML=(V[view]||V.accueil)(param);nav();
   if(view==='commandeForm'||view==='modeleForm')cbSum();if(view==='achatForm')achatSum();if(view==='vente')venteSum();if(view==='factureForm')libreSum()}
@@ -1057,7 +1058,7 @@ V.factureForm=()=>`${back('factures')}<h2>📄 Nouvelle facture</h2><div class="
   <div class="card"><h3>💰 Déjà payé (laisser vide si non payée)</h3>${payForm('lp','')}</div>
   <button class="btn ok" onclick="saveFactLibre()">✔ Créer la facture</button>`;
 V.plus=()=>`<h2>☰ Plus</h2><div class="card">
-  ${[['stock','📦','Stock de tissus et fournitures','Quantités, coûts, inventaire'],['clients','👥','Clients et mesures','Carnet de mesures'],['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur'],...(isOwner()?[['compta','📒','Comptabilité SYSCOHADA','Journal, balance, grand livre, stocks'],['reglages','⚙️','Réglages','Nom, téléphone, marge, acompte, accès']]:[])].map(([v,i,t,s])=>`<div class="row tap" onclick="go('${v}')"><div class="coll"><div class="ic" style="background:var(--pri2)">${i}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div><b>›</b></div>`).join('')}</div><button class="btn sec" onclick="exportData()">⬇️ Sauvegarder toutes mes données (fichier)</button><div class="muted" style="margin-top:6px">Copie de sécurité de toutes les données de l\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn sec" onclick="showSetPassword()">Changer mon mot de passe</button><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:''}`;
+  ${[['stock','📦','Stock de tissus et fournitures','Quantités, coûts, inventaire'],['clients','👥','Clients et mesures','Carnet de mesures'],['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur'],...(isAdmin()?[['compta','📒','Comptabilité SYSCOHADA','Journal, balance, grand livre, stocks'],['reglages','⚙️','Réglages','Nom, téléphone, marge, acompte, accès']]:[])].map(([v,i,t,s])=>`<div class="row tap" onclick="go('${v}')"><div class="coll"><div class="ic" style="background:var(--pri2)">${i}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div><b>›</b></div>`).join('')}</div><button class="btn sec" onclick="exportData()">⬇️ Sauvegarder toutes mes données (fichier)</button><div class="muted" style="margin-top:6px">Copie de sécurité de toutes les données de l\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn sec" onclick="showSetPassword()">Changer mon mot de passe</button><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:''}`;
 async function exportData(){const dl=await getDl();if(!dl){toast('Téléchargement indisponible ici');return}
   try{await dl.save({filename:`Sauvegarde SAFY THIOSSANE ${today()}.json`,data:JSON.stringify({app:'safy-thiossane',exporte:new Date().toISOString(),data:S})});toast('Sauvegarde enregistrée ✔')}catch(e){toast(e&&e.code==='declined'?'Annulé':'Sauvegarde impossible')}}
 let mesBack=['clients',''];

@@ -1,5 +1,6 @@
 // ---------- Données en ligne (Supabase) ----------
 const CFG=window.SAFY_CONFIG||{};
+const isAdmin=()=>!sb||userRole==='admin';
 let sb=null,cloudReady=false,cloudVer=0,saveT=null,saving=false,dirty=false,retryT=null,userEmail='',userRole='';
 try{if(window.supabase&&CFG.supabaseUrl&&CFG.supabaseKey)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey)}catch(e){sb=null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
@@ -25,7 +26,7 @@ async function applyUser(session){userEmail=(session&&session.user&&session.user
   let mustChange=false;
   try{const {data}=await sb.from('membres').select('role,doit_changer').maybeSingle();userRole=data&&data.role||'';mustChange=!!(data&&data.doit_changer)}catch(e){userRole=''}
   if(!userRole){await sb.auth.signOut();showLogin('Ce compte n\'a pas accès à l\'atelier.');return false}
-  if(userRole==='gerante'&&role==='proprio')role='gerante';
+  if(userRole==='gerante'&&role==='proprio')role='gerante';if(userRole==='admin'&&role==='gerante')role='proprio';
   if(mustChange){showSetPassword(true);return false}return true}
 async function boot(){if(!sb){render();return}
   const setPw=/type=(invite|recovery|signup)/.test(location.hash);

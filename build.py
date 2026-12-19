@@ -70,6 +70,10 @@ out = out[:k] + "boot();\nif('serviceWorker' in navigator)window.addEventListene
 rep("root.querySelectorAll('[placeholder]').forEach(","[...(root.matches('[placeholder]')?[root]:[]),...root.querySelectorAll('[placeholder]')].forEach(")
 rep("root.querySelectorAll('option').forEach(","[...(root.matches('option')?[root]:[]),...root.querySelectorAll('option')].forEach(")
 
+# 8c. Rôle admin (Fama) : comptabilité et réglages réservés
+rep("if((view==='reglages'||view==='compta')&&!isOwner())","if((view==='reglages'||view==='compta')&&!isAdmin())")
+rep("...(isOwner()?[['compta'","...(isAdmin()?[['compta'")
+
 # 9. Ajustements mobile
 rep('</style>\n</head>', pathlib.Path('mobile.css').read_text(encoding='utf-8') + '</style>\n</head>')
 
