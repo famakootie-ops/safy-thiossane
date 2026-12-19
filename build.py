@@ -78,8 +78,8 @@ rep("...(isOwner()?[['compta'","...(isAdmin()?[['compta'")
 rep('<input value="${esc(D.client)}" list="clients" oninput="pickClient(this.value)">',"${clientPick('fcl',D.client,'pickClient')}")
 rep('<input list="clientsF" value="${esc(D.client)}" oninput="pickClientF(this.value)">',"${clientPick('fclf',D.client,'pickClientF')}")
 rep('<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button></div>',
-    '<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button><button onclick="go(\'termine\')"><span>✅</span>Tenues terminées</button><button onclick="go(\'tailleurs\')"><span>🧑🏾‍🔧</span>Tailleurs et paie</button></div>')
-rep("['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur']","['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Ajouter un tailleur, paie de la semaine']")
+    '<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button><button onclick="go(\'termine\')"><span>✅</span>Travail des tailleurs</button>${canManage()?`<button onclick="go(\'tailleurs\')"><span>🧑🏾‍🔧</span>Tailleurs et paie</button>`:\'\'}</div>')
+rep("['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur']","...(canManage()?[['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Liste des tailleurs, paie de la semaine']]:[['termine','✅','Travail des tailleurs','Tenues et travaux terminés']])")
 k=out.rindex('\nboot();')
 out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+out[k:]
 
