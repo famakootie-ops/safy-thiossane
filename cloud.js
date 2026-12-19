@@ -22,9 +22,11 @@ window.addEventListener('online',()=>{if(dirty)pushCloud();else pullCloud()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullCloud()});
 window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}});
 async function applyUser(session){userEmail=(session&&session.user&&session.user.email||'').toLowerCase();
-  try{const {data}=await sb.from('membres').select('role').maybeSingle();userRole=data&&data.role||''}catch(e){userRole=''}
+  let mustChange=false;
+  try{const {data}=await sb.from('membres').select('role,doit_changer').maybeSingle();userRole=data&&data.role||'';mustChange=!!(data&&data.doit_changer)}catch(e){userRole=''}
   if(!userRole){await sb.auth.signOut();showLogin('Ce compte n\'a pas accès à l\'atelier.');return false}
-  if(userRole==='gerante'&&role==='proprio')role='gerante';return true}
+  if(userRole==='gerante'&&role==='proprio')role='gerante';
+  if(mustChange){showSetPassword(true);return false}return true}
 async function boot(){if(!sb){render();return}
   const setPw=/type=(invite|recovery|signup)/.test(location.hash);
   let session=null;try{session=(await sb.auth.getSession()).data.session}catch(e){}
@@ -55,17 +57,18 @@ function importData(file){if(!file)return;const r=new FileReader();r.onload=()=>
     if(!d||!Array.isArray(d.factures)||!d.set)throw 0;
     if(!confirm('Remplacer toutes les données actuelles par celles de ce fichier ('+d.factures.length+' factures, '+(d.commandes||[]).length+' commandes) ?'))return;
     S=d;prep();save();toast('Sauvegarde importée ✔');go('accueil')}catch(e){toast('Fichier de sauvegarde non reconnu')}};r.readAsText(file)}
-function showSetPassword(){brandHeader();document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
-  document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">Choisissez votre mot de passe</h2>
-  <div class="muted">Au moins 8 caractères. Il vous servira à vous connecter sur tous vos appareils.</div>
+function showSetPassword(first){brandHeader();document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
+  document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">${first?'Bienvenue ! Choisissez votre mot de passe':'Changer mon mot de passe'}</h2>
+  <div class="muted">${first?'Le mot de passe de départ est provisoire. ':''}Au moins 6 caractères. Il vous servira à vous connecter sur tous vos appareils.</div>
   <label>Nouveau mot de passe</label><input id="np1" type="password" autocomplete="new-password">
   <label>Confirmez</label><input id="np2" type="password" autocomplete="new-password">
   <button class="btn" onclick="doSetPassword()">Enregistrer</button><div id="npErr" class="muted" style="color:var(--warn);margin-top:8px"></div></div>`}
 async function doSetPassword(){const a=document.getElementById('np1').value,b=document.getElementById('np2').value,er=document.getElementById('npErr');
-  if(a.length<8){er.textContent='8 caractères minimum.';return}if(a!==b){er.textContent='Les deux mots de passe sont différents.';return}
+  if(a.length<6){er.textContent='6 caractères minimum.';return}if(a==='123456'){er.textContent='Choisissez un autre mot de passe que celui de départ.';return}if(a!==b){er.textContent='Les deux mots de passe sont différents.';return}
   loading('Enregistrement…');const {error}=await sb.auth.updateUser({password:a});loading();
   if(error){er.textContent='Impossible d\'enregistrer : '+error.message;return}
-  toast('Mot de passe enregistré ✔');document.getElementById('role').style.display='';
+  try{await sb.rpc('mdp_change')}catch(e){}
+  toast('Mot de passe enregistré ✔');document.getElementById('role').style.display='';if(cloudReady){go('plus');return}
   const {data:{session}}=await sb.auth.getSession();if(await applyUser(session))await loadCloud()}
 async function forgotPw(){const e=(document.getElementById('lgE')||{}).value||'';if(!e.trim()){document.getElementById('lgErr').textContent='Saisissez d\'abord votre e-mail ci-dessus.';return}
   loading('Envoi…');const {error}=await sb.auth.resetPasswordForEmail(e.trim(),{redirectTo:location.origin+'/'});loading();

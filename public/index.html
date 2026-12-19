@@ -323,9 +323,11 @@ window.addEventListener('online',()=>{if(dirty)pushCloud();else pullCloud()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullCloud()});
 window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}});
 async function applyUser(session){userEmail=(session&&session.user&&session.user.email||'').toLowerCase();
-  try{const {data}=await sb.from('membres').select('role').maybeSingle();userRole=data&&data.role||''}catch(e){userRole=''}
+  let mustChange=false;
+  try{const {data}=await sb.from('membres').select('role,doit_changer').maybeSingle();userRole=data&&data.role||'';mustChange=!!(data&&data.doit_changer)}catch(e){userRole=''}
   if(!userRole){await sb.auth.signOut();showLogin('Ce compte n\'a pas accès à l\'atelier.');return false}
-  if(userRole==='gerante'&&role==='proprio')role='gerante';return true}
+  if(userRole==='gerante'&&role==='proprio')role='gerante';
+  if(mustChange){showSetPassword(true);return false}return true}
 async function boot(){if(!sb){render();return}
   const setPw=/type=(invite|recovery|signup)/.test(location.hash);
   let session=null;try{session=(await sb.auth.getSession()).data.session}catch(e){}
@@ -356,17 +358,18 @@ function importData(file){if(!file)return;const r=new FileReader();r.onload=()=>
     if(!d||!Array.isArray(d.factures)||!d.set)throw 0;
     if(!confirm('Remplacer toutes les données actuelles par celles de ce fichier ('+d.factures.length+' factures, '+(d.commandes||[]).length+' commandes) ?'))return;
     S=d;prep();save();toast('Sauvegarde importée ✔');go('accueil')}catch(e){toast('Fichier de sauvegarde non reconnu')}};r.readAsText(file)}
-function showSetPassword(){brandHeader();document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
-  document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">Choisissez votre mot de passe</h2>
-  <div class="muted">Au moins 8 caractères. Il vous servira à vous connecter sur tous vos appareils.</div>
+function showSetPassword(first){brandHeader();document.getElementById('nav').innerHTML='';document.getElementById('role').style.display='none';
+  document.getElementById('app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2 style="margin-top:0">${first?'Bienvenue ! Choisissez votre mot de passe':'Changer mon mot de passe'}</h2>
+  <div class="muted">${first?'Le mot de passe de départ est provisoire. ':''}Au moins 6 caractères. Il vous servira à vous connecter sur tous vos appareils.</div>
   <label>Nouveau mot de passe</label><input id="np1" type="password" autocomplete="new-password">
   <label>Confirmez</label><input id="np2" type="password" autocomplete="new-password">
   <button class="btn" onclick="doSetPassword()">Enregistrer</button><div id="npErr" class="muted" style="color:var(--warn);margin-top:8px"></div></div>`}
 async function doSetPassword(){const a=document.getElementById('np1').value,b=document.getElementById('np2').value,er=document.getElementById('npErr');
-  if(a.length<8){er.textContent='8 caractères minimum.';return}if(a!==b){er.textContent='Les deux mots de passe sont différents.';return}
+  if(a.length<6){er.textContent='6 caractères minimum.';return}if(a==='123456'){er.textContent='Choisissez un autre mot de passe que celui de départ.';return}if(a!==b){er.textContent='Les deux mots de passe sont différents.';return}
   loading('Enregistrement…');const {error}=await sb.auth.updateUser({password:a});loading();
   if(error){er.textContent='Impossible d\'enregistrer : '+error.message;return}
-  toast('Mot de passe enregistré ✔');document.getElementById('role').style.display='';
+  try{await sb.rpc('mdp_change')}catch(e){}
+  toast('Mot de passe enregistré ✔');document.getElementById('role').style.display='';if(cloudReady){go('plus');return}
   const {data:{session}}=await sb.auth.getSession();if(await applyUser(session))await loadCloud()}
 async function forgotPw(){const e=(document.getElementById('lgE')||{}).value||'';if(!e.trim()){document.getElementById('lgErr').textContent='Saisissez d\'abord votre e-mail ci-dessus.';return}
   loading('Envoi…');const {error}=await sb.auth.resetPasswordForEmail(e.trim(),{redirectTo:location.origin+'/'});loading();
@@ -1039,7 +1042,7 @@ V.factureForm=()=>`${back('factures')}<h2>📄 Nouvelle facture</h2><div class="
   <div class="card"><h3>💰 Déjà payé (laisser vide si non payée)</h3>${payForm('lp','')}</div>
   <button class="btn ok" onclick="saveFactLibre()">✔ Créer la facture</button>`;
 V.plus=()=>`<h2>☰ Plus</h2><div class="card">
-  ${[['stock','📦','Stock de tissus et fournitures','Quantités, coûts, inventaire'],['clients','👥','Clients et mesures','Carnet de mesures'],['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur'],...(isOwner()?[['compta','📒','Comptabilité SYSCOHADA','Journal, balance, grand livre, stocks'],['reglages','⚙️','Réglages','Nom, téléphone, marge, acompte, accès']]:[])].map(([v,i,t,s])=>`<div class="row tap" onclick="go('${v}')"><div class="coll"><div class="ic" style="background:var(--pri2)">${i}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div><b>›</b></div>`).join('')}</div><button class="btn sec" onclick="exportData()">⬇️ Sauvegarder toutes mes données (fichier)</button><div class="muted" style="margin-top:6px">Copie de sécurité de toutes les données de l\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:''}`;
+  ${[['stock','📦','Stock de tissus et fournitures','Quantités, coûts, inventaire'],['clients','👥','Clients et mesures','Carnet de mesures'],['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur'],...(isOwner()?[['compta','📒','Comptabilité SYSCOHADA','Journal, balance, grand livre, stocks'],['reglages','⚙️','Réglages','Nom, téléphone, marge, acompte, accès']]:[])].map(([v,i,t,s])=>`<div class="row tap" onclick="go('${v}')"><div class="coll"><div class="ic" style="background:var(--pri2)">${i}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div><b>›</b></div>`).join('')}</div><button class="btn sec" onclick="exportData()">⬇️ Sauvegarder toutes mes données (fichier)</button><div class="muted" style="margin-top:6px">Copie de sécurité de toutes les données de l\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn sec" onclick="showSetPassword()">Changer mon mot de passe</button><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:''}`;
 async function exportData(){const dl=await getDl();if(!dl){toast('Téléchargement indisponible ici');return}
   try{await dl.save({filename:`Sauvegarde SAFY THIOSSANE ${today()}.json`,data:JSON.stringify({app:'safy-thiossane',exporte:new Date().toISOString(),data:S})});toast('Sauvegarde enregistrée ✔')}catch(e){toast(e&&e.code==='declined'?'Annulé':'Sauvegarde impossible')}}
 let mesBack=['clients',''];

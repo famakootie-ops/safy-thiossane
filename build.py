@@ -56,7 +56,7 @@ rep("toast(err&&err.code==='not_granted'?'Autorisation refusée : saisie manuell
 
 # 7. Plus : déconnexion ; Réglages : importer une sauvegarde
 rep('À faire sur chaque appareil utilisé avant le passage au nouveau site.</div>`;',
-    'Copie de sécurité de toutes les données de l\\\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:\'\'}`;')
+    'Copie de sécurité de toutes les données de l\\\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn sec" onclick="showSetPassword()">Changer mon mot de passe</button><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:\'\'}`;')
 rep("""<button class="btn ghost" onclick="if(this.dataset.c){S=seed();""",
     """<div class="card"><h3>Importer une sauvegarde</h3><div class="muted">Remplace toutes les données par celles d'un fichier « Sauvegarde SAFY THIOSSANE ….json ».</div><input type="file" accept=".json,application/json" onchange="importData(this.files[0])" style="margin-top:8px"></div>
   <button class="btn ghost" onclick="if(this.dataset.c){S=seed();""")

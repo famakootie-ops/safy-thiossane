@@ -69,3 +69,12 @@ grant select on public.etat, public.etat_historique, public.membres to authentic
 
 -- À COMPLÉTER : e-mails de la propriétaire et de la gérante
 -- insert into public.membres(email, role) values ('proprietaire@exemple.com','proprio'), ('gerante@exemple.com','gerante');
+
+-- Mot de passe provisoire : changement obligatoire à la première connexion
+alter table public.membres add column if not exists doit_changer boolean not null default true;
+create or replace function public.mdp_change() returns void
+language sql security definer set search_path = public as $$
+  update public.membres set doit_changer = false where lower(email) = lower(auth.jwt() ->> 'email');
+$$;
+revoke all on function public.mdp_change() from public, anon;
+grant execute on function public.mdp_change() to authenticated;
