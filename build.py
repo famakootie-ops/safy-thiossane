@@ -13,7 +13,7 @@ def rep(old, new, count=1):
 
 # 1. En-tête : PWA, Supabase, configuration
 rep('<meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+    '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">\n'
     '<meta name="theme-color" content="#5a3519">\n'
     '<meta name="apple-mobile-web-app-capable" content="yes">\n'
     '<meta name="mobile-web-app-capable" content="yes">\n'

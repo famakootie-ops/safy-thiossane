@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#5a3519">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -194,14 +194,24 @@ header h1{font-size:22px}h2{font-size:26px}h3{font-size:17px}
 html{-webkit-text-size-adjust:100%}
 header{padding-top:calc(10px + env(safe-area-inset-top))}
 #hsub[data-sync="off"]::after{content:' · hors ligne';color:#ffd9b8;font-weight:700}
-input,select,textarea{font-size:17px}
+/* Champs : jamais sous 16 px (sinon l'iPhone zoome), hauteur et alignement identiques */
+input,select,textarea{font-size:17px!important;min-height:50px;line-height:1.25;-webkit-appearance:none;appearance:none;margin:0;display:block;max-width:100%}
+input[type=checkbox],input[type=radio]{-webkit-appearance:auto;appearance:auto;min-height:0;display:inline-block}
+input[type=file]{min-height:0;padding:8px;font-size:15px!important}
+textarea{min-height:90px}
+select{padding-right:38px;background:#fffefb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%237a4a24' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center}
+input[type=date]{text-align:left;min-width:0}input[type=date]::-webkit-date-and-time-value{text-align:left}
+#role{font-size:16px!important;min-height:0;background-image:none;padding-right:8px!important}
+.grid2,.grid3{align-items:end}.grid2>div,.grid3>div{min-width:0}
+label{line-height:1.25}
+.line{align-items:stretch}.line input,.line select{min-height:50px}.x{min-height:50px}
 .tap,.btn,.chip,nav button{-webkit-tap-highlight-color:transparent}
 @media (max-width:480px){
   main{padding:12px 10px}
   header{padding-left:12px;padding-right:12px}
   header h1{font-size:19px}header small{display:none}
   #hlogo{height:36px}
-  #role{max-width:40%!important;font-size:13px!important;padding:6px!important}
+  #role{max-width:42%!important;padding:6px 8px!important}
   h2{font-size:23px}
   .card{padding:13px}
   .kpis{gap:8px}.kpi{padding:10px 11px}.kpi b{font-size:18px}.kpi small{font-size:12px}
