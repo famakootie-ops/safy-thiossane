@@ -99,7 +99,7 @@ V.tailleurs=(p)=>{if(!canManage())return V.termine();ensureTrav();const L=p||lun
     if(!mine.length&&!old.length&&!pay.length)return `<div class="card"><h3>${esc(t)}</h3><p class="muted">Rien d'enregistré cette semaine.</p></div>`;
     return `<div class="card"><h3>${esc(t)} ${sd?`<span class="tag warn">À payer ${fmt(sd)}</span>`:'<span class="tag ok">Payé</span>'}</h3>
     ${[...old,...mine].map(x=>`<div class="row"><div><div class="t">${esc(x.lib)}${x.q>1?' ×'+x.q:''}</div><div class="s">${dfr(x.date)} · ${x.type==='commande'?'commande':x.type==='boutique'?'boutique':'autre'}${x.paieId?' · payé':''}</div></div>
-      ${x.paieId?`<b>${fmt(x.facon*x.q)}</b>`:`<input type="number" inputmode="numeric" value="${x.facon}" style="width:110px;text-align:right" onchange="setFacon('${x.id}',this.value)" aria-label="Façon">`}</div>`).join('')}
+      ${x.paieId?`<b>${fmt(x.facon*x.q)}</b>`:`<input type="number" inputmode="numeric" value="${x.facon}" style="width:110px;text-align:right" onchange="setFacon('${x.id}',this.value)" aria-label="Main-d’œuvre">`}</div>`).join('')}
     ${pay.map(x=>`<div class="muted">Payé le ${dfr(x.date)} : ${fmt(x.montant)} (${esc(x.mode)})</div>`).join('')}
     ${sd?`<div class="grid2" style="margin-top:10px"><select id="pm_${esc(t)}">${MODES.filter(m=>m!=='Chèque').map(m=>`<option>${m}</option>`).join('')}</select><button class="btn ok" style="margin:0" onclick="payerTailleur('${esc(t)}','${L}')">Payer ${fmt(sd)}</button></div>`:''}</div>`}).join('')}`};
 function setFacon(id,v){const t=S.travaux.find(x=>x.id===id);if(!t||t.paieId)return;t.facon=+v||0;if(t.type==='commande'){const c=S.commandes.find(x=>x.id===t.ref);if(c&&c.cost)c.cost.mo=t.facon}save();render()}
@@ -108,7 +108,7 @@ function payerTailleur(t,L){ensureTrav();const D=plusJ(L,6);const due=S.travaux.
   S.paies.push(p);due.forEach(x=>x.paieId=p.id);save();toast('Paie de '+t+' enregistrée : '+fmt(m)+' ✔');render()}
 
 // Paie des tailleurs en comptabilité : 661 Rémunérations / trésorerie
-PC['661']='Rémunérations directes versées au personnel (façons des tailleurs)';
+PC['661']='Rémunérations directes versées au personnel (main-d’œuvre des tailleurs)';
 const _ecritures=ecritures;
 ecritures=function(){const E=_ecritures();(S.paies||[]).forEach(p=>{const m=Math.round(+p.montant||0);if(m)E.push({date:p.date,j:'TR',piece:'PAIE-'+p.semaine,lib:'Paie '+p.tailleur+' semaine du '+dfr(p.semaine)+' ('+p.mode+')',lignes:[{cpt:'661',d:m,c:0},{cpt:TRESO[p.mode]||'571',d:0,c:m}]})});
   return E.sort((a,b)=>a.date.localeCompare(b.date)||JORD[a.j]-JORD[b.j])};

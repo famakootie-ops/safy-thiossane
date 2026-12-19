@@ -81,10 +81,15 @@ rep('<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</butt
     '<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button><button onclick="go(\'termine\')"><span>✅</span>Travail des tailleurs</button>${canManage()?`<button onclick="go(\'tailleurs\')"><span>🧑🏾‍🔧</span>Tailleurs et paie</button>`:\'\'}</div>')
 rep("['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur']","...(canManage()?[['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Liste des tailleurs, paie de la semaine']]:[['termine','✅','Travail des tailleurs','Tenues et travaux terminés']])")
 k=out.rindex('\nboot();')
-out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+out[k:]
+out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features2.js').read_text(encoding='utf-8')+out[k:]
 
 # 9. Ajustements mobile
 rep('</style>\n</head>', pathlib.Path('mobile.css').read_text(encoding='utf-8') + '</style>\n</head>')
 
+# Libellés : « façon » -> « main-d'œuvre »
+for a,b in [('Tailleur (façon)','Main-d’œuvre (tailleur)'),('Façon + broderie','Main-d’œuvre + broderie'),('Façon due','Main-d’œuvre due'),('Façon par pièce','Main-d’œuvre par pièce'),
+            ('>façon<','>main-d’œuvre<'),('>Façon<','>Main-d’œuvre<'),('tissu et façon','tissu et main-d’œuvre'),('tissu + façon','tissu + main-d’œuvre'),
+            ("' (façon, tissu client)'","' (couture, tissu client)'"),('Façons à payer par tailleur','Main-d’œuvre à payer')]:
+    out=out.replace(a,b)
 pathlib.Path('public/index.html').write_text(out, encoding='utf-8')
 print('OK', len(out))
