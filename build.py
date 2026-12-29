@@ -49,10 +49,13 @@ rep("function setRole(v){role=v;", "function setRole(v){if(v==='proprio'&&userRo
 rep("function getSampler(){if(!samplerP){try{samplerP=(window.claude&&window.claude.use)?window.claude.use('sample'):Promise.resolve(null)}catch(e){samplerP=Promise.resolve(null)}}return samplerP}",
     pathlib.Path('ocr_client.js').read_text(encoding='utf-8'))
 rep("let dlP=null;function getDl(){if(!dlP){try{dlP=(window.claude&&window.claude.use)?window.claude.use('downloads'):Promise.resolve(null)}catch(e){dlP=Promise.resolve(null)}}return dlP}",
-    "function getDl(){return Promise.resolve({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\\.csv$/.test(filename)?'text/csv;charset=utf-8':/\\.json$/.test(filename)?'application/json':'application/octet-stream'});"
+    "let _clDl=null;function getDl(){if(!sb&&window.claude&&window.claude.use){if(!_clDl){try{_clDl=window.claude.use('downloads')}catch(e){_clDl=Promise.resolve(null)}}return _clDl}return Promise.resolve({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\\.csv$/.test(filename)?'text/csv;charset=utf-8':/\\.json$/.test(filename)?'application/json':'application/octet-stream'});"
     "const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}})}")
 rep("toast(err&&err.code==='not_granted'?'Autorisation refusée : saisie manuelle':'Lecture impossible : saisie manuelle')",
     "toast(err&&err.message?err.message:'Lecture impossible : saisie manuelle')")
+
+# 6b. Modèle de lecture des factures (artifact) : Fable 5.2, le plus précis sur l'écriture manuscrite
+rep("const opts={images:[f],modelTier:'complex'};","const opts={images:[f],modelTier:'complex',model:'claude-fable-5-2'};")
 
 # 7. Plus : déconnexion ; Réglages : importer une sauvegarde
 rep('À faire sur chaque appareil utilisé avant le passage au nouveau site.</div>`;',
@@ -81,7 +84,10 @@ rep('<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</butt
     '<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button><button onclick="go(\'termine\')"><span>✅</span>Travail des tailleurs</button>${canManage()?`<button onclick="go(\'tailleurs\')"><span>🧑🏾‍🔧</span>Tailleurs et paie</button>`:\'\'}</div>')
 rep("['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur']","...(canManage()?[['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Liste des tailleurs, paie de la semaine']]:[['termine','✅','Travail des tailleurs','Tenues et travaux terminés']])")
 k=out.rindex('\nboot();')
-out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features2.js').read_text(encoding='utf-8')+out[k:]
+out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features2.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features3.js').read_text(encoding='utf-8')+out[k:]
+# 8e. Tableau de bord cliquable
+for kk,lib in [('ca','Ventes facturées ce mois'),('enc','Argent encaissé ce mois'),('ach','Achats ce mois'),('reste','Reste à encaisser (commandes + factures)')]:
+  rep('<div class="kpi"><small>'+lib+'</small>','<div class="kpi kpilink" onclick="openKpi(\''+kk+'\')"><small>'+lib+'</small>')
 
 # 9. Ajustements mobile
 rep('</style>\n</head>', pathlib.Path('mobile.css').read_text(encoding='utf-8') + '</style>\n</head>')

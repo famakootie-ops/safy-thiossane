@@ -230,6 +230,17 @@ label{line-height:1.25}
   .otable{font-size:13.5px}
   .ofields{grid-template-columns:1fr}
 }
+.kpilink{cursor:pointer;transition:transform .1s}
+.kpilink:active{transform:scale(.98)}
+.kpilink::after{content:'Voir le détail ›';display:block;margin-top:6px;font-size:12.5px;color:var(--muted)}
+.kpibig{margin:10px 0 12px}.kpibig b{font-size:26px}
+.kpirow[onclick]{cursor:pointer}.kpirow b.warn{color:var(--warn)}
+.kpisub{font-weight:700;margin:-4px 0 6px;color:var(--warn)}
+.kpimois{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+.kpimois .btn{width:auto;min-width:48px;padding:8px 14px}.kpimois b{text-transform:capitalize}
+.kpitabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:6px 0}
+.kpitabs button{flex:none;border:1px solid var(--line);background:var(--card);padding:8px 12px;border-radius:3px;font:inherit;font-size:14px;color:inherit}
+.kpitabs button.on{background:var(--pri);color:#fff;border-color:transparent}
 </style>
 </head>
 <body>
@@ -555,7 +566,9 @@ function shrinkImage(file,max=1568,q=0.85){return new Promise((ok,ko)=>{const u=
   img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q).split(',')[1])};
   img.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('Image illisible : essayez une autre photo'))};img.src=u})}
-function getSampler(){if(!sb)return Promise.resolve(null);return Promise.resolve({limits:async()=>({images:true}),
+let _clSampler=null;
+function claudeSampler(){if(!_clSampler){try{_clSampler=(window.claude&&window.claude.use)?window.claude.use('sample'):Promise.resolve(null)}catch(e){_clSampler=Promise.resolve(null)}}return _clSampler}
+function getSampler(){if(!sb)return claudeSampler();return Promise.resolve({limits:async()=>({images:true}),
   json:async(prompt,opts)=>{const img=await shrinkImage(opts.images[0]);const {data:{session}}=await sb.auth.getSession();
     if(!session)throw new Error('Session expirée : reconnectez-vous');
     let r;try{r=await fetch('/api/ocr',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({image:img,mediaType:'image/jpeg',prompt})})}
@@ -581,7 +594,7 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
 "transport" = frais de transport, taxi ou livraison s'ils figurent, sinon 0. "total_ecrit" = total inscrit sur le papier (0 s'il n'y en a pas). Si le produit correspond à un article déjà connu, reprends exactement son nom. Articles connus : ${S.articles.map(a=>a.nom).join(' ; ')}`;
   try{
     let r;
-    const opts={images:[f],modelTier:'complex'};
+    const opts={images:[f],modelTier:'complex',model:'claude-fable-5-2'};
     if(typeof sample.json==='function'){r=await sample.json(prompt,opts)}
     else{const o=await sample(prompt,opts);const m=o.text.match(/\{[\s\S]*\}/);r=JSON.parse(m[0])}
     loading();
@@ -628,7 +641,7 @@ function pdfStamp(doc,cx,cy,txt,sub,color){const deg=16,a=-deg*Math.PI/180;const
   if(sub){doc.setFontSize(8.5);tw=doc.getTextWidth(sub);s=R(-tw/2,8);doc.text(sub,s[0],s[1],{angle:deg})}
   try{doc.restoreGraphicsState()}catch(e){}}
 // ---------- Facture PDF ----------
-function getDl(){return Promise.resolve({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\.csv$/.test(filename)?'text/csv;charset=utf-8':/\.json$/.test(filename)?'application/json':'application/octet-stream'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}})}
+let _clDl=null;function getDl(){if(!sb&&window.claude&&window.claude.use){if(!_clDl){try{_clDl=window.claude.use('downloads')}catch(e){_clDl=Promise.resolve(null)}}return _clDl}return Promise.resolve({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\.csv$/.test(filename)?'text/csv;charset=utf-8':/\.json$/.test(filename)?'application/json':'application/octet-stream'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}})}
 const pdfTxt=s=>String(s??'').replace(/[\u{1F000}-\u{1FFFF}☀-➿️]/gu,'').trim();
 function fReliquat(f){if(S.set.reliquat===false||!f.clientId)return 0;return S.factures.filter(x=>x.id!==f.id&&x.clientId===f.clientId&&(x.date<f.date||(x.date===f.date&&String(x.num)<String(f.num)))).reduce((s,x)=>s+fReste(x),0)}
 const fmtN=n=>Math.round(+n||0).toLocaleString('fr-FR').replace(/ | /g,' ');
@@ -934,8 +947,8 @@ V.accueil=()=>{
   const low=S.articles.filter(a=>a.qte<=a.seuil);
   return `<div class="big"><button class="main" onclick="startScan()"><span>📷</span> Scanner une facture d'achat</button>
   <button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button><button onclick="go('termine')"><span>✅</span>Travail des tailleurs</button>${canManage()?`<button onclick="go('tailleurs')"><span>🧑🏾‍🔧</span>Tailleurs et paie</button>`:''}</div>
-  <div class="kpis"><div class="kpi"><small>Ventes facturées ce mois</small><b>${fmt(ca)}</b></div><div class="kpi"><small>Argent encaissé ce mois</small><b>${fmt(enc)}</b></div>
-  <div class="kpi"><small>Achats ce mois</small><b>${fmt(ach)}</b></div><div class="kpi"><small>Reste à encaisser (commandes + factures)</small><b style="color:var(--warn)">${fmt(reste)}</b></div></div>
+  <div class="kpis"><div class="kpi kpilink" onclick="openKpi('ca')"><small>Ventes facturées ce mois</small><b>${fmt(ca)}</b></div><div class="kpi kpilink" onclick="openKpi('enc')"><small>Argent encaissé ce mois</small><b>${fmt(enc)}</b></div>
+  <div class="kpi kpilink" onclick="openKpi('ach')"><small>Achats ce mois</small><b>${fmt(ach)}</b></div><div class="kpi kpilink" onclick="openKpi('reste')"><small>Reste à encaisser (commandes + factures)</small><b style="color:var(--warn)">${fmt(reste)}</b></div></div>
   <div class="card"><h3>📅 À livrer bientôt</h3>${soon.map(c=>rowCmd(c)).join('')||'<p class="muted">Rien en attente.</p>'}</div>
   ${low.length?`<div class="card"><h3>⚠️ Stock bas</h3>${low.map(a=>`<div class="row"><span>${esc(a.nom)}</span><span class="tag warn">${a.qte} ${a.unite}</span></div>`).join('')}</div>`:''}`};
 function rowCmd(c){const late=c.statut!=='Livrée'&&c.livraison&&c.livraison<today();const r=cmdReste(c);const f=flags(c);
@@ -1411,6 +1424,42 @@ V.accueil=()=>{const h=_vAccueil();if(isT())return h;const n=S.commandes.filter(
   return n?h.replace('<div class="kpis">',`<div class="hint tap" onclick="go('attribuer')" style="font-weight:800">👥 ${n} tenue${n>1?'s':''} sans tailleur : touchez ici pour les attribuer</div><div class="kpis">`):h};
 const _render2=render;
 render=function(){_render2();if(view==='bonForm'&&D&&D.tenues)D.tenues.forEach((t,i)=>updT(i))};
+
+// ---------- Tableau de bord cliquable : détail des chiffres de l'accueil ----------
+GROUP.kpi='accueil';
+const KPI_T={ca:'Ventes facturées',enc:'Argent encaissé',ach:'Achats',reste:'Reste à encaisser'};
+const KMOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const moisLib=m=>KMOIS[+m.slice(5,7)-1]+' '+m.slice(0,4);
+function moisDec(m,d){let y=+m.slice(0,4),mo=+m.slice(5,7)+d;while(mo<1){mo+=12;y--}while(mo>12){mo-=12;y++}return y+'-'+String(mo).padStart(2,'0')}
+function openKpi(k){go('kpi',k+'|'+today().slice(0,7))}
+function kpiRow(t,s,v,click,cls){return `<div class="row kpirow"${click?` onclick="${click}"`:''}><div><div class="t">${t}</div><div class="s">${s}</div></div><b${cls?` class="${cls}"`:''}>${fmt(v)}</b></div>`}
+function cmdLib(c){return (typeof bonNum==='function'?bonNum(c):c.num)+' · '+esc(c.modele||'')}
+V.kpi=(p)=>{const [k,m0]=String(p||'enc|').split('|');const m=m0||today().slice(0,7);const nav=k!=='reste';
+  let rows=[],tot=0,extra='';
+  const tabs=`<div class="kpitabs">${['ca','enc','ach','reste'].map(x=>`<button class="${x===k?'on':''}" onclick="go('kpi','${x}|${m}')">${KPI_T[x]}</button>`).join('')}</div>`;
+  if(k==='enc'){
+    S.factures.forEach(f=>(f.paiements||[]).forEach(x=>{if(x.date.slice(0,7)===m)rows.push({d:x.date,t:esc(f.client||'Client'),s:`Facture ${f.num} · ${esc(x.mode||'')}`,v:+x.montant||0,c:`go('facture','${f.id}')`,mode:x.mode})}));
+    S.commandes.forEach(c=>(c.avances||[]).forEach(a=>{if(a.date.slice(0,7)===m)rows.push({d:a.date,t:esc(c.client||'Client'),s:`Avance commande ${cmdLib(c)}${a.mode?' · '+esc(a.mode):''}`,v:+a.montant||0,c:`go('commande','${c.id}')`,mode:a.mode})}));
+    const pm={};rows.forEach(r=>{const md=r.mode||'Non précisé';pm[md]=(pm[md]||0)+r.v});
+    extra=Object.keys(pm).length?`<div class="card"><h3>Par moyen de paiement</h3>${Object.entries(pm).sort((a,b)=>b[1]-a[1]).map(([md,v])=>kpiRow(esc(md),'',v)).join('')}</div>`:'';
+  }else if(k==='ca'){
+    S.factures.filter(f=>f.date.slice(0,7)===m).forEach(f=>{const st=fStat(f);rows.push({d:f.date,t:esc(f.client||'Client'),s:`Facture ${f.num} · ${fLabel(st)}`,v:+f.total||0,c:`go('facture','${f.id}')`})});
+  }else if(k==='ach'){
+    S.achats.filter(a=>a.date.slice(0,7)===m).forEach(a=>{const v=a.lignes.reduce((x,l)=>x+l.q*l.pu,0)+(+a.transport||0);rows.push({d:a.date,t:esc(a.fournisseur||'Achat'),s:a.lignes.map(l=>`${esc(l.nom)} ${l.q} ${l.unite}`).join(', ')+(a.transport?` · transport ${fmt(a.transport)}`:''),v,c:''})});
+  }else{
+    const cs=S.commandes.filter(c=>c.statut!=='Livrée').map(c=>({d:c.date||'',t:esc(c.client||'Client'),s:`Commande ${cmdLib(c)} · ${esc(c.statut||'')}${c.livraison?' · livraison '+dfr(c.livraison):''}`,v:Math.max(totalC(c)-sumAv(c),0),c:`go('commande','${c.id}')`})).filter(r=>r.v>0);
+    const fs=S.factures.filter(f=>fReste(f)>0).map(f=>({d:f.date,t:esc(f.client||'Client'),s:`Facture ${f.num} du ${dfr(f.date)} · ${fLabel(fStat(f))}`,v:fReste(f),c:`go('facture','${f.id}')`}));
+    const sc=cs.reduce((s,r)=>s+r.v,0),sf=fs.reduce((s,r)=>s+r.v,0);tot=sc+sf;
+    const sec=(h,arr,st)=>`<div class="card"><h3>${h} <span class="muted" style="font-weight:400">(${arr.length})</span></h3><div class="kpisub">${fmt(st)}</div>${arr.sort((a,b)=>b.v-a.v).map(r=>kpiRow(r.t,r.s,r.v,r.c,'warn')).join('')||'<p class="muted">Rien.</p>'}</div>`;
+    return `${back('accueil')}<h2>${KPI_T.reste}</h2>${tabs}<div class="kpi kpibig"><small>Total à encaisser</small><b style="color:var(--warn)">${fmt(tot)}</b></div>
+    ${sec('Commandes en cours',cs,sc)}${sec('Factures non soldées',fs,sf)}`;
+  }
+  tot=rows.reduce((s,r)=>s+r.v,0);rows.sort((a,b)=>b.d.localeCompare(a.d));
+  const mn=`<div class="kpimois"><button class="btn sec" onclick="go('kpi','${k}|${moisDec(m,-1)}')">‹</button><b>${moisLib(m)}</b><button class="btn sec" onclick="go('kpi','${k}|${moisDec(m,1)}')"${m>=today().slice(0,7)?' disabled':''}>›</button></div>`;
+  return `${back('accueil')}<h2>${KPI_T[k]}</h2>${tabs}${nav?mn:''}
+  <div class="kpi kpibig"><small>Total ${moisLib(m)} · ${rows.length} opération${rows.length>1?'s':''}</small><b>${fmt(tot)}</b></div>
+  <div class="card">${rows.map(r=>kpiRow(r.t,dfr(r.d)+' · '+r.s,r.v,r.c)).join('')||'<div class="empty">Aucune opération ce mois-ci</div>'}</div>${extra}`;
+};
 
 boot();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
