@@ -11,8 +11,9 @@ V.kpi=(p)=>{const [k,m0]=String(p||'enc|').split('|');const m=m0||today().slice(
   let rows=[],tot=0,extra='';
   const tabs=`<div class="kpitabs">${['ca','enc','ach','reste'].map(x=>`<button class="${x===k?'on':''}" onclick="go('kpi','${x}|${m}')">${KPI_T[x]}</button>`).join('')}</div>`;
   if(k==='enc'){
-    S.factures.forEach(f=>(f.paiements||[]).forEach(x=>{if(x.date.slice(0,7)===m)rows.push({d:x.date,t:esc(f.client||'Client'),s:`Facture ${f.num} · ${esc(x.mode||'')}`,v:+x.montant||0,c:`go('facture','${f.id}')`,mode:x.mode})}));
+    S.factures.forEach(f=>(f.paiements||[]).forEach(x=>{if(x.date.slice(0,7)===m&&x.mode!=='Avoir client')rows.push({d:x.date,t:esc(f.client||'Client'),s:`Facture ${f.num} · ${esc(x.mode||'')}`,v:+x.montant||0,c:`go('facture','${f.id}')`,mode:x.mode})}));
     S.commandes.forEach(c=>(c.avances||[]).forEach(a=>{if(a.date.slice(0,7)===m)rows.push({d:a.date,t:esc(c.client||'Client'),s:`Avance commande ${cmdLib(c)}${a.mode?' · '+esc(a.mode):''}`,v:+a.montant||0,c:`go('commande','${c.id}')`,mode:a.mode})}));
+    (S.credits||[]).forEach(x=>{if(x.montant>0&&x.date.slice(0,7)===m)rows.push({d:x.date,t:esc(x.client||'Client'),s:'Reliquat gardé en avoir · '+esc(x.mode||''),v:+x.montant||0,c:x.clientId?`go('client','${x.clientId}')`:'',mode:x.mode})});
     const pm={};rows.forEach(r=>{const md=r.mode||'Non précisé';pm[md]=(pm[md]||0)+r.v});
     extra=Object.keys(pm).length?`<div class="card"><h3>Par moyen de paiement</h3>${Object.entries(pm).sort((a,b)=>b[1]-a[1]).map(([md,v])=>kpiRow(esc(md),'',v)).join('')}</div>`:'';
   }else if(k==='ca'){

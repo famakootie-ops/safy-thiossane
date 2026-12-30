@@ -84,8 +84,9 @@ rep('<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</butt
     '<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button><button onclick="go(\'termine\')"><span>✅</span>Travail des tailleurs</button>${canManage()?`<button onclick="go(\'tailleurs\')"><span>🧑🏾‍🔧</span>Tailleurs et paie</button>`:\'\'}</div>')
 rep("['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur']","...(canManage()?[['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Liste des tailleurs, paie de la semaine']]:[['termine','✅','Travail des tailleurs','Tenues et travaux terminés']])")
 k=out.rindex('\nboot();')
-out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features2.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features3.js').read_text(encoding='utf-8')+out[k:]
+out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features2.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features3.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features4.js').read_text(encoding='utf-8')+out[k:]
 # 8e. Tableau de bord cliquable
+rep("const enc=S.factures.reduce((s,f)=>s+(f.paiements||[]).filter(p=>p.date.slice(0,7)===m).reduce((x,p)=>x+p.montant,0),0)+S.commandes.reduce((s,c)=>s+c.avances.filter(a=>a.date.slice(0,7)===m).reduce((x,a)=>x+a.montant,0),0);","const enc=encMois(m);")
 for kk,lib in [('ca','Ventes facturées ce mois'),('enc','Argent encaissé ce mois'),('ach','Achats ce mois'),('reste','Reste à encaisser (commandes + factures)')]:
   rep('<div class="kpi"><small>'+lib+'</small>','<div class="kpi kpilink" onclick="openKpi(\''+kk+'\')"><small>'+lib+'</small>')
 
