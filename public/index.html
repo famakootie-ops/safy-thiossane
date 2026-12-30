@@ -241,6 +241,12 @@ label{line-height:1.25}
 .kpitabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:6px 0}
 .kpitabs button{flex:none;border:1px solid var(--line);background:var(--card);padding:8px 12px;border-radius:3px;font:inherit;font-size:14px;color:inherit}
 .kpitabs button.on{background:var(--pri);color:#fff;border-color:transparent}
+.reco .btn.sm{margin-top:6px}
+.reco .grid2{gap:8px}
+.mesage{font-size:14px;margin-bottom:8px}
+.mesage.ok{background:var(--okbg);color:var(--ok)}
+.mesage.gold{background:#fbf0d9;color:#8a5b00}
+.mesage.warn{background:var(--warnbg);color:var(--warn)}
 </style>
 </head>
 <body>
@@ -522,7 +528,7 @@ function calc(c,tissuClient){
   const tissus=(c.lignes||[]).reduce((s,l)=>{const a=art(l.aid);return s+(a?(+l.q||0)*(l.cu??a.cout):0)},0);
   const base=tissus+(+c.mo||0)+(+c.brod||0)+(+c.autres||0);
   const fg=base*(+c.fg||0)/100;const cout=base+fg;
-  const m=Math.min(+c.marge||0,90);const conseil=up500(cout/(1-m/100));
+  const m=Math.max(+c.marge||0,0);const conseil=up500(cout*(1+m/100));
   return {tissus,fg,cout,conseil}
 }
 function costBuilder(c,opts={}){
@@ -539,7 +545,7 @@ function costBuilder(c,opts={}){
   <div><label>Broderie</label><input type="number" inputmode="numeric" value="${c.brod||''}" placeholder="0" oninput="D.cost.brod=+this.value;cbSum()"></div>
   <div><label>Transport / livraison / autres</label><input type="number" inputmode="numeric" value="${c.autres||''}" placeholder="0" oninput="D.cost.autres=+this.value;cbSum()"></div>
   <div><label>Frais de l'atelier (%)</label><input type="number" inputmode="numeric" value="${c.fg}" oninput="D.cost.fg=+this.value;cbSum()"></div></div>
-  <label>Marge souhaitée</label><div class="chips" id="mchips">${[30,40,50,60].map(m=>`<button class="chip ${+c.marge===m?'on':''}" onclick="D.cost.marge=${m};D.cost.manuel=false;document.querySelectorAll('#mchips .chip').forEach(x=>x.classList.toggle('on',x.textContent==='${m} %'));cbSum()">${m} %</button>`).join('')}</div>
+  <label>Marge souhaitée</label><div class="chips" id="mchips">${[30,40,50,60,70,80,90,100].map(m=>`<button class="chip ${+c.marge===m?'on':''}" onclick="D.cost.marge=${m};D.cost.manuel=false;document.querySelectorAll('#mchips .chip').forEach(x=>x.classList.toggle('on',x.textContent==='${m} %'));cbSum()">${m} %</button>`).join('')}</div>
   <div class="sum" id="cbsum"></div>
   <label>Prix de vente final</label><input type="number" inputmode="numeric" id="prixFinal" value="${c.prix||''}" oninput="D.cost.prix=+this.value;D.cost.manuel=true;cbSum(true)" style="font-size:22px;font-weight:800;color:var(--pri)">
   <div class="muted" id="margeReelle"></div></div>`
@@ -556,7 +562,7 @@ function cbSum(fromPrice){
   if(!c.manuel&&!fromPrice){c.prix=r.conseil;if(pf)pf.value=r.conseil}
   const b=(+c.prix||0)-r.cout;const mr=c.prix?Math.round(b/c.prix*100):0;
   const mrEl=document.getElementById('margeReelle');
-  if(mrEl)mrEl.innerHTML=c.prix?`Bénéfice : <b style="color:${b<0?'var(--warn)':'var(--ok)'}">${fmt(b)}</b> (${mr} % du prix)${b<0?' — ⚠️ vous vendez à perte':''}`:'';
+  if(mrEl)mrEl.innerHTML=c.prix?`Bénéfice : <b style="color:${b<0?'var(--warn)':'var(--ok)'}">${fmt(b)}</b> (+${r.cout?Math.round(b/r.cout*100):0} % sur le coût)${b<0?' — ⚠️ vous vendez à perte':''}`:'';
 }
 
 // ---------- Scan de facture (Claude) ----------
@@ -607,10 +613,10 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
 
 // ---------- Suivi des factures ----------
 const fPaid=f=>(+f.avances||0)+(f.paiements||[]).reduce((s,p)=>s+(+p.montant||0),0);
-const fReste=f=>Math.max((+f.total||0)-fPaid(f),0);
-const fStat=f=>{const p=fPaid(f);return p>=(+f.total||0)-0.5?'Payée':p>0?'Partielle':'Impayée'};
-const FCLS={'Payée':'ok','Partielle':'gold','Impayée':'warn'};
-const fLabel=s=>s==='Partielle'?'Partiellement payée':s==='Impayée'?'Non payée':'Payée';
+const fPerte=f=>(f.pertes||[]).reduce((s,p)=>s+(+p.montant||0),0);const fReste=f=>Math.max((+f.total||0)-fPaid(f)-fPerte(f),0);
+const fStat=f=>{const p=fPaid(f);if(p>=(+f.total||0)-0.5)return 'Payée';if(fPerte(f)&&p+fPerte(f)>=(+f.total||0)-0.5)return 'Perte';return p>0?'Partielle':'Impayée'};
+const FCLS={'Payée':'ok','Partielle':'gold','Impayée':'warn','Perte':'warn'};
+const fLabel=s=>s==='Perte'?'Passée en perte':s==='Partielle'?'Partiellement payée':s==='Impayée'?'Non payée':'Payée';
 function cmdReste(c){if(c.factureId){const f=S.factures.find(x=>x.id===c.factureId);if(f)return fReste(f)}return Math.max(totalC(c)-sumAv(c),0)}
 function payForm(prefix,defMontant){return `<div class="grid2"><div><label>Montant reçu</label><input id="${prefix}M" type="number" inputmode="numeric" value="${defMontant||''}" placeholder="0"></div>
   <div><label>Moyen</label><select id="${prefix}Mode">${MODES.map(m=>`<option>${m}</option>`).join('')}</select></div>
@@ -1041,7 +1047,7 @@ V.boutique=()=>`<h2>🛍️ Boutique</h2><button class="btn" onclick="openVente(
   <div class="card"><h3>+ Nouvelle collection</h3><div class="line" style="grid-template-columns:64px 1fr"><input id="cIc" value="✨" style="text-align:center;font-size:22px"><input id="cNom" placeholder="ex. Collection Korité 2027"></div><button class="btn sec" onclick="newColl()">Créer</button></div>`;
 V.collection=(id)=>{const c=S.collections.find(x=>x.id===id);const ms=S.modeles.filter(m=>m.coll===id);
   return `${back('boutique')}<h2>${esc(c.ic)} ${esc(c.nom)}</h2><button class="btn" onclick="openModele('${id}')">+ Ajouter un modèle</button><div style="height:12px"></div>
-  <div class="card">${ms.map(m=>{const mg=m.prix?Math.round((m.prix-m.cout)/m.prix*100):0;return `<div class="row tap" onclick="openModele('${id}','${m.id}')"><div><div class="t">${esc(m.nom)}</div><div class="s">Tailles ${esc(m.tailles)} · coût ${fmt(m.cout)} · marge ${mg} %</div></div>
+  <div class="card">${ms.map(m=>{const mg=m.cout?Math.round((m.prix-m.cout)/m.cout*100):0;return `<div class="row tap" onclick="openModele('${id}','${m.id}')"><div><div class="t">${esc(m.nom)}</div><div class="s">Tailles ${esc(m.tailles)} · coût ${fmt(m.cout)} · marge ${mg} %</div></div>
   <div style="text-align:right"><b>${fmt(m.prix)}</b><br><span class="tag ${m.stock?'ok':'warn'}">${m.stock} en stock</span></div></div>`}).join('')||'<div class="empty">Aucun modèle</div>'}</div>`};
 V.modeleForm=()=>`${back('collection',D.coll)}<h2>${D.editId?'Modèle':'Nouveau modèle'}</h2>
   <div class="card"><label>Nom du modèle</label><input value="${esc(D.nom)}" oninput="D.nom=this.value" placeholder="ex. Robe Ndeye – bazin bleu"><label>Tailles disponibles</label><input value="${esc(D.tailles)}" oninput="D.tailles=this.value">
@@ -1087,7 +1093,7 @@ V.factures=(p)=>{const [fl,q]=(p||'Toutes|').split('|');const s=(q||'').toLowerC
   <div class="chips" style="margin-bottom:8px">${[['Toutes',all.length],['Impayée',cnt('Impayée')],['Partielle',cnt('Partielle')],['Payée',cnt('Payée')]].map(([k,n])=>`<button class="chip ${fl===k?'on':''}" onclick="go('factures','${k}|${esc(q||'')}')">${k==='Toutes'?'Toutes':k==='Partielle'?'Partielles':k+'s'} (${n})</button>`).join('')}</div>
   <input placeholder="🔍 Client ou n° de facture" value="${esc(q||'')}" onchange="go('factures','${fl}|'+this.value)"><div style="height:10px"></div>
   <div class="card">${list.map(f=>{const st=fStat(f);return `<div class="row tap" onclick="go('facture','${f.id}')"><div><div class="t">${esc(f.client)}</div><div class="s">${esc(f.num)} · ${dfr(f.date)}</div></div>
-  <div style="text-align:right"><b>${fmt(f.total)}</b><br><span class="tag ${FCLS[st]}">${st==='Payée'?'Payée':st==='Partielle'?'Reste '+fmt(fReste(f)):'Non payée'}</span></div></div>`}).join('')||'<div class="empty">Aucune facture</div>'}</div>`};
+  <div style="text-align:right"><b>${fmt(f.total)}</b><br><span class="tag ${FCLS[st]}">${st==='Payée'?'Payée':st==='Partielle'?'Reste '+fmt(fReste(f)):st==='Perte'?'En perte':'Non payée'}</span></div></div>`}).join('')||'<div class="empty">Aucune facture</div>'}</div>`};
 V.factureForm=()=>`${back('factures')}<h2>📄 Nouvelle facture</h2><div class="hint">Pour une vente hors commande, ou pour reprendre une ancienne facture (avec son numéro et sa date d'origine).</div>
   <div class="card"><h3>👤 Client</h3><label>Nom</label>${clientPick('fclf',D.client,'pickClientF')}<datalist id="clientsF">${S.clients.map(c=>`<option value="${esc(c.nom)}">`).join('')}</datalist>
   <div class="grid2"><div><label>Téléphone</label><input id="lt" type="tel" value="${esc(D.tel)}" oninput="D.tel=this.value"></div><div><label>E-mail</label><input id="le" type="email" value="${esc(D.email)}" oninput="D.email=this.value"></div></div></div>
@@ -1100,13 +1106,13 @@ V.factureForm=()=>`${back('factures')}<h2>📄 Nouvelle facture</h2><div class="
   <div class="card"><h3>💰 Déjà payé (laisser vide si non payée)</h3>${payForm('lp','')}</div>
   <button class="btn ok" onclick="saveFactLibre()">✔ Créer la facture</button>`;
 V.plus=()=>`<h2>☰ Plus</h2><div class="card">
-  ${[['stock','📦','Stock de tissus et fournitures','Quantités, coûts, inventaire'],['clients','👥','Clients et mesures','Carnet de mesures'],...(canManage()?[['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Liste des tailleurs, paie de la semaine']]:[['termine','✅','Travail des tailleurs','Tenues et travaux terminés']]),...(isAdmin()?[['compta','📒','Comptabilité SYSCOHADA','Journal, balance, grand livre, stocks'],['reglages','⚙️','Réglages','Nom, téléphone, marge, acompte, accès']]:[])].map(([v,i,t,s])=>`<div class="row tap" onclick="go('${v}')"><div class="coll"><div class="ic" style="background:var(--pri2)">${i}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div><b>›</b></div>`).join('')}</div><button class="btn sec" onclick="exportData()">⬇️ Sauvegarder toutes mes données (fichier)</button><div class="muted" style="margin-top:6px">Copie de sécurité de toutes les données de l\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn sec" onclick="showSetPassword()">Changer mon mot de passe</button><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:''}`;
+  ${[['stock','📦','Stock de tissus et fournitures','Quantités, coûts, inventaire'],['clients','👥','Clients et mesures','Carnet de mesures'],...(canManage()?[['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Liste des tailleurs, paie de la semaine']]:[['termine','✅','Travail des tailleurs','Tenues et travaux terminés']]),...(canManage()?[['recouvrement','💰','Recouvrement','Clients qui doivent, relevés à envoyer par WhatsApp']]:[]),...(isAdmin()?[['compta','📒','Comptabilité SYSCOHADA','Journal, balance, grand livre, stocks'],['reglages','⚙️','Réglages','Nom, téléphone, marge, acompte, accès']]:[])].map(([v,i,t,s])=>`<div class="row tap" onclick="go('${v}')"><div class="coll"><div class="ic" style="background:var(--pri2)">${i}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div><b>›</b></div>`).join('')}</div><button class="btn sec" onclick="exportData()">⬇️ Sauvegarder toutes mes données (fichier)</button><div class="muted" style="margin-top:6px">Copie de sécurité de toutes les données de l\'atelier.</div>${sb&&userEmail?`<div class="muted" style="margin-top:14px">Connectée : ${esc(userEmail)}</div><button class="btn sec" onclick="showSetPassword()">Changer mon mot de passe</button><button class="btn ghost" onclick="logout()">Se déconnecter</button>`:''}`;
 async function exportData(){const dl=await getDl();if(!dl){toast('Téléchargement indisponible ici');return}
   try{await dl.save({filename:`Sauvegarde SAFY THIOSSANE ${today()}.json`,data:JSON.stringify({app:'safy-thiossane',exporte:new Date().toISOString(),data:S})});toast('Sauvegarde enregistrée ✔')}catch(e){toast(e&&e.code==='declined'?'Annulé':'Sauvegarde impossible')}}
 let mesBack=['clients',''];
 function openMesures(clientId,cmdId){mesBack=cmdId?['commande',cmdId]:['client',clientId];go('mesures',clientId)}
 function setMes(id,k,v){const c=S.clients.find(x=>x.id===id);if(v==='')delete c.mesures[k];else c.mesures[k]=+v;save()}
-function doneMes(id){const c=S.clients.find(x=>x.id===id);const cmd=mesBack[0]==='commande'&&S.commandes.find(x=>x.id===mesBack[1]);c.maj=today();c.par=quiSaisit(cmd&&cmd.tailleur);save();toast('Mesures enregistrées ✔');go(mesBack[0],mesBack[1])}
+function doneMes(id){const c=S.clients.find(x=>x.id===id);const cmd=mesBack[0]==='commande'&&S.commandes.find(x=>x.id===mesBack[1]);c.maj=today();c.mesDate=today();c.par=quiSaisit(cmd&&cmd.tailleur);save();toast('Mesures enregistrées ✔');go(mesBack[0],mesBack[1])}
 function newClient(){const n=document.getElementById('ncN').value.trim();if(!n){toast('Nom du client ?');return}
   const c={id:uid(),nom:n,tel:document.getElementById('ncT').value,email:document.getElementById('ncE').value,adresse:'',mesures:{},notes:'',maj:today()};S.clients.push(c);save();openMesures(c.id)}
 function openTissus(id){const c=S.commandes.find(x=>x.id===id);D={cmdId:id,lignes:JSON.parse(JSON.stringify(c.cost.lignes)),tissuClient:c.tissuClient};go('tissusCmd')}
@@ -1122,7 +1128,7 @@ V.client=(id)=>{const c=S.clients.find(x=>x.id===id);if(!c)return V.clients();co
   <div class="card"><h3>📏 Mesures</h3>${mesGrid(c)}<button class="btn ${n?'sec':''}" onclick="openMesures('${id}')">${n?'Modifier les mesures':'📏 Prendre les mesures'}</button></div>
   <div class="card"><h3>Commandes</h3>${cmds.map(rowCmd).join('')||'<p class="muted">Aucune commande</p>'}${isT()?'':`<button class="btn" onclick="openCommande(null,'${id}')">+ Nouvelle commande pour ce client</button>`}</div>
   ${isT()?'':(()=>{const fs=S.factures.filter(f=>f.clientId===id);const solde=fs.reduce((x,f)=>x+fReste(f),0);return `<div class="card"><h3>📄 Factures ${solde?`<span class="tag warn">Solde dû : ${fmt(solde)}</span>`:fs.length?'<span class="tag ok">Tout est payé</span>':''}</h3>
-  ${fs.map(f=>{const st=fStat(f);return `<div class="row tap" onclick="go('facture','${f.id}')"><div><div class="t">${esc(f.num)}</div><div class="s">${dfr(f.date)} · ${fmt(f.total)}</div></div><span class="tag ${FCLS[st]}">${st==='Payée'?'Payée':st==='Partielle'?'Reste '+fmt(fReste(f)):'Non payée'}</span></div>`}).join('')||'<p class="muted">Aucune facture</p>'}
+  ${fs.map(f=>{const st=fStat(f);return `<div class="row tap" onclick="go('facture','${f.id}')"><div><div class="t">${esc(f.num)}</div><div class="s">${dfr(f.date)} · ${fmt(f.total)}</div></div><span class="tag ${FCLS[st]}">${st==='Payée'?'Payée':st==='Partielle'?'Reste '+fmt(fReste(f)):st==='Perte'?'En perte':'Non payée'}</span></div>`}).join('')||'<p class="muted">Aucune facture</p>'}
   <button class="btn sec" onclick="openFactLibre('${id}')">+ Nouvelle facture pour ce client</button></div>
   ${fs.length?`<div class="card"><h3>📑 Relevé de compte (synthèse)</h3><div class="muted">Un seul PDF avec la liste des factures, ce qui a été payé et le total restant dû.</div>
   <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="relAll" type="checkbox" style="width:22px;height:22px"> Inclure aussi les factures déjà payées</label>
@@ -1205,7 +1211,7 @@ V.factures=(p)=>{const [fl,q]=(p||'Toutes|').split('|');const s=(q||'').toLowerC
   <div class="chips" style="margin-bottom:8px">${[['Toutes',all.length],['Impayée',cnt('Impayée')],['Partielle',cnt('Partielle')],['Payée',cnt('Payée')]].map(([k,n])=>`<button class="chip ${fl===k?'on':''}" onclick="go('factures','${k}|${esc(q||'')}')">${k==='Toutes'?'Toutes':k==='Partielle'?'Partielles':k+'s'} (${n})</button>`).join('')}</div>
   <input placeholder="🔍 Client ou n° de facture" value="${esc(q||'')}" onchange="go('factures','${fl}|'+this.value)"><div style="height:10px"></div>
   <div class="card">${list.map(f=>{const st=fStat(f);return `<div class="row tap" onclick="go('facture','${f.id}')"><div><div class="t">${esc(f.client)}</div><div class="s">${esc(f.num)} · ${dfr(f.date)}</div></div>
-  <div style="text-align:right"><b>${fmt(f.total)}</b><br><span class="tag ${FCLS[st]}">${st==='Payée'?'Payée':st==='Partielle'?'Reste '+fmt(fReste(f)):'Non payée'}</span></div></div>`}).join('')||'<div class="empty">Aucune facture sur cette période</div>'}</div>`};
+  <div style="text-align:right"><b>${fmt(f.total)}</b><br><span class="tag ${FCLS[st]}">${st==='Payée'?'Payée':st==='Partielle'?'Reste '+fmt(fReste(f)):st==='Perte'?'En perte':'Non payée'}</span></div></div>`}).join('')||'<div class="empty">Aucune facture sur cette période</div>'}</div>`};
 
 // ---------- Tenues terminées (gérante) et paie des tailleurs ----------
 // S.travaux : {id,date,tailleur,type:'commande'|'boutique'|'autre',ref,lib,q,facon,paieId}
@@ -1301,7 +1307,7 @@ function newTenue(o){return Object.assign({modele:'',qte:1,tissu:'',lignes:[],fa
 // ---- Calcul du prix : coût (tissu + main-d’œuvre + extras) + frais de l'atelier, puis marge de la commande ----
 const normM=m=>String(m||'').trim().toLowerCase().replace(/\s+/g,' ');
 function tCout(t){const tis=t.tissuClient?0:(+t.tissu||0);return (tis+(+t.facon||0)+(+t.extras||0))*(1+(+S.set.fg||0)/100)}
-function tConseil(t){const m=Math.min(+D.marge||0,90);const c=tCout(t);return c?up500(c/(1-m/100)):0}
+function tConseil(t){const m=Math.max(+D.marge||0,0);const c=tCout(t);return c?up500(c*(1+m/100)):0}
 function tPrix(t){return t.manuel?(+t.prix||0):tConseil(t)}
 function bonTotal(){return D.tenues.reduce((s,t)=>s+tPrix(t)*Math.max(1,+t.qte||1),0)+(D.livMode==='Livraison'?(+D.fraisLiv||0):0)}
 function updT(i){const t=D.tenues[i];const e=document.getElementById('tc'+i),p=document.getElementById('tp'+i);if(!t)return;
@@ -1322,8 +1328,8 @@ V.bonForm=()=>{const tl=S.set.tailleurs;if(D.marge==null)D.marge=S.set.marge;con
   <div id="clInfo" class="muted" style="margin-top:6px">${clInfo()}</div>
   <div class="grid2"><div><label>Téléphone (WhatsApp)</label><input id="ftel" type="tel" inputmode="tel" value="${esc(D.tel)}" oninput="D.tel=this.value" placeholder="77 123 45 67"></div>
   <div><label>Date promise</label><input type="date" value="${D.livraison}" oninput="D.livraison=this.value"></div></div></div>`}
-  <div class="card"><h3>📊 Marge de la commande</h3><div class="chips">${[30,40,50,60].map(m=>`<button class="chip ${+D.marge===m?'on':''}" onclick="D.marge=${m};D.tenues.forEach(t=>t.manuel=false);render()">${m} %</button>`).join('')}</div>
-  <div class="muted" style="margin-top:6px">Prix conseillé = (tissu + main-d’œuvre + extras + ${S.set.fg} % de frais d'atelier) avec ${D.marge} % de marge, arrondi aux 500 F.</div></div>
+  <div class="card"><h3>📊 Marge de la commande</h3><div class="chips">${[30,40,50,60,70,80,90,100].map(m=>`<button class="chip ${+D.marge===m?'on':''}" onclick="D.marge=${m};D.tenues.forEach(t=>t.manuel=false);render()">${m} %</button>`).join('')}</div>
+  <div class="muted" style="margin-top:6px">Prix conseillé = (tissu + main-d’œuvre + extras + ${S.set.fg} % de frais d'atelier) + ${D.marge} % de marge sur ce coût, arrondi aux 500 F. Ex. : coût 10 000 F + 100 % = 20 000 F.</div></div>
   <datalist id="mtypes">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   ${D.tenues.map((t,i)=>`<div class="card tenue"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><h3 style="margin:0">👗 Tenue ${i+1}</h3>
     <span>${D.tenues.length>1?`<button class="btn ghost sm" onclick="D.tenues.splice(${i},1);render()">Retirer</button>`:''}</span></div>
@@ -1452,7 +1458,7 @@ V.kpi=(p)=>{const [k,m0]=String(p||'enc|').split('|');const m=m0||today().slice(
     const fs=S.factures.filter(f=>fReste(f)>0).map(f=>({d:f.date,t:esc(f.client||'Client'),s:`Facture ${f.num} du ${dfr(f.date)} · ${fLabel(fStat(f))}`,v:fReste(f),c:`go('facture','${f.id}')`}));
     const sc=cs.reduce((s,r)=>s+r.v,0),sf=fs.reduce((s,r)=>s+r.v,0);tot=sc+sf;
     const sec=(h,arr,st)=>`<div class="card"><h3>${h} <span class="muted" style="font-weight:400">(${arr.length})</span></h3><div class="kpisub">${fmt(st)}</div>${arr.sort((a,b)=>b.v-a.v).map(r=>kpiRow(r.t,r.s,r.v,r.c,'warn')).join('')||'<p class="muted">Rien.</p>'}</div>`;
-    return `${back('accueil')}<h2>${KPI_T.reste}</h2>${tabs}<div class="kpi kpibig"><small>Total à encaisser</small><b style="color:var(--warn)">${fmt(tot)}</b></div>
+    return `${back('accueil')}<h2>${KPI_T.reste}</h2>${tabs}${canManage()?`<button class="btn sec" onclick="go('recouvrement')">Ouvrir le recouvrement (relances par client)</button>`:''}<div class="kpi kpibig"><small>Total à encaisser</small><b style="color:var(--warn)">${fmt(tot)}</b></div>
     ${sec('Commandes en cours',cs,sc)}${sec('Factures non soldées',fs,sf)}`;
   }
   tot=rows.reduce((s,r)=>s+r.v,0);rows.sort((a,b)=>b.d.localeCompare(a.d));
@@ -1561,6 +1567,131 @@ function encMois(m){return S.factures.reduce((s,f)=>s+(f.paiements||[]).filter(p
   +(S.credits||[]).filter(x=>x.montant>0&&x.date.slice(0,7)===m).reduce((s,x)=>s+x.montant,0)}
 
 const _renderR=render;render=function(){_renderR();if(view==='reglement')regSum()};
+
+// ---------- Recouvrement : clients qui doivent de l'argent, classés par montant ----------
+GROUP.recouvrement='plus';
+let RC={q:'',tri:'montant'};
+function recoList(){const g={};
+  S.factures.forEach(f=>{const r=fReste(f);if(r<=0)return;const k=cKey(f);
+    const x=g[k]||(g[k]={key:k,cid:f.clientId||null,nom:f.client||'Client',tel:f.tel||'',du:0,n:0,old:f.date,fs:[]});
+    x.du+=r;x.n++;x.fs.push(f);if(f.date<x.old)x.old=f.date;if(!x.tel&&f.tel)x.tel=f.tel});
+  return Object.values(g).map(x=>{if(x.cid){const c=S.clients.find(y=>y.id===x.cid);if(c){x.nom=c.nom;x.tel=c.tel||x.tel}}x.av=avoirSolde(x.key);x.net=Math.max(x.du-x.av,0);
+    x.jours=Math.max(0,Math.round((new Date(today())-new Date(x.old))/864e5));x.rel=(S.relances||{})[x.key]||'';return x})}
+function ageLib(j){return j<31?j+' j':j<365?Math.round(j/30)+' mois':(j/365).toFixed(1).replace('.',',')+' an'+(j>=730?'s':'')}
+function marqueRelance(key){S.relances=S.relances||{};S.relances[key]=today();save()}
+function recoPdf(key,cid){marqueRelance(key);shareReleve(cid)}
+function recoWa(key){marqueRelance(key);setTimeout(render,300)}
+function rattacher(key){const fs=S.factures.filter(f=>cKey(f)===key);if(!fs.length)return;const nom=fs[0].client;
+  let c=S.clients.find(x=>nrm(x.nom)===nrm(nom));if(!c){c={id:uid(),nom,tel:fs.find(f=>f.tel)?.tel||'',email:'',adresse:'',mesures:{},notes:'',maj:today()};S.clients.push(c)}
+  fs.forEach(f=>f.clientId=c.id);if(S.relances&&S.relances[key]){S.relances[c.id]=S.relances[key];delete S.relances[key]}(S.credits||[]).forEach(x=>{if(x.key===key){x.key=c.id;x.clientId=c.id}});
+  save();toast('Factures rattachées à la fiche de '+nom);render()}
+V.recouvrement=()=>{if(!canManage())return V.plus();let L=recoList();const tot=L.reduce((s,x)=>s+x.du,0);
+  const q=nrm(RC.q);if(q)L=L.filter(x=>nrm(x.nom).includes(q)||String(x.tel).replace(/\D/g,'').includes(q.replace(/\D/g,'')||'§'));
+  L.sort(RC.tri==='age'?(a,b)=>b.jours-a.jours||b.du-a.du:RC.tri==='relance'?(a,b)=>(a.rel||'0').localeCompare(b.rel||'0')||b.du-a.du:(a,b)=>b.du-a.du);
+  const tri=(k,l)=>`<button class="chip ${RC.tri===k?'on':''}" onclick="RC.tri='${k}';render()">${l}</button>`;
+  return `${back('plus')}<h2>Recouvrement</h2>
+  <div class="kpis"><div class="kpi"><small>Total à recouvrer</small><b style="color:var(--warn)">${fmt(tot)}</b></div><div class="kpi"><small>Clients qui doivent</small><b>${recoList().length}</b></div></div>
+  <input placeholder="Rechercher un client ou un numéro" value="${esc(RC.q)}" oninput="RC.q=this.value;clearTimeout(window._rq);window._rq=setTimeout(()=>{render();const i=document.querySelector('#app input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
+  <div class="chips" style="margin:10px 0">${tri('montant','Plus gros montant')}${tri('age','Plus ancien')}${tri('relance','Pas relancé depuis longtemps')}</div>
+  <div class="card" style="padding:10px 14px"><label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="relAll" type="checkbox" style="width:22px;height:22px"> Relevé : inclure aussi les factures payées</label>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="relDet" type="checkbox" checked style="width:22px;height:22px"> Relevé : joindre le détail de chaque facture</label></div>
+  ${L.map((x,i)=>`<div class="card reco"><div class="row" style="border:0;padding:0 0 8px"><div><div class="t">${i+1}. ${esc(x.nom)}</div>
+    <div class="s">${x.tel?esc(x.tel)+' · ':''}${x.n} facture${x.n>1?'s':''} · plus ancienne : ${dfr(x.old)} (${ageLib(x.jours)})</div>
+    <div class="s">${x.rel?'Dernière relance : '+dfr(x.rel):'Jamais relancé depuis l\'app'}${x.av?` · <span style="color:var(--ok)">avoir ${fmt(x.av)}</span>`:''}</div></div>
+    <b style="color:var(--warn);font-size:18px;white-space:nowrap">${fmt(x.du)}</b></div>
+    ${x.cid?`<div class="grid2"><button class="btn wa sm" onclick="recoPdf('${x.key}','${x.cid}')">Envoyer le relevé PDF</button>
+      <a class="btn sec sm" href="${waLink(x.tel,releveText(x.cid))}" target="_blank" rel="noopener" onclick="recoWa('${x.key}')">WhatsApp (texte)</a></div>
+      <button class="btn ghost sm" onclick="go('client','${x.cid}')">Voir la fiche client</button>`
+    :`<div class="muted" style="margin-bottom:6px">Ces factures ne sont pas liées à une fiche client : rattachez-les pour pouvoir envoyer le relevé.</div>
+      <div class="grid2"><button class="btn sec sm" onclick="rattacher('${x.key}')">Rattacher à une fiche client</button><button class="btn ghost sm" onclick="go('facture','${x.fs[0].id}')">Voir la facture</button></div>`}<!--rk:${x.key}-->
+    </div>`).join('')||'<div class="empty">Aucun client ne doit d\'argent</div>'}`};
+
+// ---------- Créances passées en perte (SYSCOHADA 6511 / 4111) ----------
+PC['6511']='Pertes sur créances clients';
+function perteFacture(fid,motif,date){const f=S.factures.find(x=>x.id===fid);const m=fReste(f);if(m<=0)return 0;f.pertes=f.pertes||[];f.pertes.push({date:date||today(),montant:m,motif:motif||'Créance irrécouvrable'});return m}
+function doPerte(fid,btn){if(!btn.dataset.c){btn.dataset.c=1;btn.textContent='Confirmer : passer '+fmt(fReste(S.factures.find(x=>x.id===fid)))+' en perte';return}
+  const motif=(document.getElementById('pfM')||{}).value;const date=(document.getElementById('pfD')||{}).value;const m=perteFacture(fid,motif,date);save();toast('Créance de '+fmt(m)+' passée en perte');go('facture',fid)}
+function annulPerte(fid,i,btn){if(!btn.dataset.c){btn.dataset.c=1;btn.textContent='Confirmer ?';return}const f=S.factures.find(x=>x.id===fid);f.pertes.splice(i,1);save();toast('Passage en perte annulé');go('facture',fid)}
+function pertesClient(key,btn){const fs=impayees(key);const tot=fs.reduce((s,f)=>s+fReste(f),0);if(!btn.dataset.c){btn.dataset.c=1;btn.textContent='Confirmer : '+fs.length+' facture'+(fs.length>1?'s':'')+' · '+fmt(tot)+' en perte';return}
+  const motif=(document.getElementById('pcM'+key.replace(/\W/g,''))||{}).value;fs.forEach(f=>perteFacture(f.id,motif,today()));save();toast(fmt(tot)+' passés en perte');render()}
+const _vFactPerte=V.facture;
+V.facture=(id)=>{let h=_vFactPerte(id);const f=S.factures.find(x=>x.id===id);if(!f||isT())return h;const pt=f.pertes||[];const reste=fReste(f);
+  if(fStat(f)==='Perte')h=h.replace('✗ Non payée : '+fmt(0)+' à encaisser','Créance passée en perte : '+fmt(fPerte(f)));
+  const card=(pt.length?`<div class="card"><h3>Passée en perte</h3>${pt.map((p,i)=>`<div class="row"><div><div class="t">${esc(p.motif||'')}</div><div class="s">${dfr(p.date)} · compte 6511</div></div><span><b style="color:var(--warn)">${fmt(p.montant)}</b>${canManage()?` <button class="btn ghost sm" onclick="annulPerte('${f.id}',${i},this)">Annuler</button>`:''}</span></div>`).join('')}</div>`:'')+
+    (reste&&canManage()?`<details class="card"><summary style="cursor:pointer;font-weight:700">Passer la créance en perte (${fmt(reste)})</summary><div class="muted" style="margin:8px 0">À utiliser quand le client ne paiera pas. L'écriture 6511 Pertes sur créances clients / 4111 Clients est créée. Annulable.</div>
+    <label>Motif</label><input id="pfM" value="Créance irrécouvrable"><label>Date</label><input id="pfD" type="date" value="${today()}"><button class="btn sec" onclick="doPerte('${f.id}',this)">Passer en perte</button></details>`:'');
+  const k=h.indexOf('<button class="btn" onclick="downloadPdf(');return k>=0?h.slice(0,k)+card+h.slice(k):h+card};
+const _ecrPerte=ecritures;
+ecritures=function(){const E=_ecrPerte();S.factures.forEach(f=>(f.pertes||[]).forEach(p=>{const m=Math.round(+p.montant||0);if(m)E.push({date:p.date,j:'OD',piece:f.num,lib:'Créance passée en perte '+f.client+(p.motif?' ('+p.motif+')':''),lignes:[{cpt:'6511',d:m,c:0},{cpt:'4111',d:0,c:m}]})}));
+  return E.sort((a,b)=>a.date.localeCompare(b.date)||JORD[a.j]-JORD[b.j])};
+// Recouvrement : bouton « tout passer en perte » par client
+const _vReco=V.recouvrement;
+V.recouvrement=()=>{let h=_vReco();recoList().forEach(x=>{const id=x.key.replace(/\W/g,'');const anchor=`<!--rk:${x.key}-->`;h=h.replace(anchor,`<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--muted)">Passer ses créances en perte</summary><label>Motif</label><input id="pcM${id}" value="Créance irrécouvrable"><button class="btn ghost sm" onclick="pertesClient('${x.key}',this)">Passer ${fmt(x.du)} en perte</button></details>`)});return h};
+
+// ---------- Fusion de clients ----------
+GROUP.fusion='plus';
+let FU={sel:[],q:'',ch:{},nomFact:false,ok:false};
+function fuToggle(id){FU.sel=FU.sel.includes(id)?FU.sel.filter(x=>x!==id):[...FU.sel,id];FU.ch={};FU.ok=false;render()}
+function fuFacts(){const cs=FU.sel.map(id=>S.clients.find(c=>c.id===id)).filter(Boolean);const noms=cs.map(c=>nrm(c.nom));
+  return S.factures.filter(f=>FU.sel.includes(f.clientId)||(!f.clientId&&noms.includes(nrm(f.client))))}
+function fuDoublons(){const fs=fuFacts();const sameNum=[],sameAmt=[];
+  for(let i=0;i<fs.length;i++)for(let j=i+1;j<fs.length;j++){const a=fs[i],b=fs[j];
+    if(String(a.num).trim()===String(b.num).trim())sameNum.push([a,b]);else if(a.date===b.date&&Math.round(a.total)===Math.round(b.total))sameAmt.push([a,b])}
+  return {sameNum,sameAmt}}
+function fuOpts(k){const cs=FU.sel.map(id=>S.clients.find(c=>c.id===id)).filter(Boolean);return [...new Set(cs.map(c=>String(c[k]||'').trim()).filter(Boolean))]}
+V.fusion=()=>{if(!canManage())return V.plus();const q=nrm(FU.q);
+  const list=S.clients.filter(c=>FU.sel.includes(c.id)||!q||nrm(c.nom).includes(q)||String(c.tel||'').replace(/\D/g,'').includes(q.replace(/\D/g,'')||'§')).sort((a,b)=>(FU.sel.includes(b.id)-FU.sel.includes(a.id))||a.nom.localeCompare(b.nom)).slice(0,60);
+  const nf=id=>S.factures.filter(f=>f.clientId===id).length;
+  let step='';
+  if(FU.sel.length>=2){const D2=fuDoublons();const fs=fuFacts();const fields=[['nom','Nom'],['tel','Téléphone'],['email','E-mail'],['adresse','Adresse']];
+    fields.forEach(([k])=>{const o=fuOpts(k);if(FU.ch[k]===undefined)FU.ch[k]=o[0]||''});
+    const dl=(a,b)=>`<div class="row"><div><div class="t">${esc(a.num)} · ${esc(a.client)}</div><div class="s">${dfr(a.date)} · ${fmt(a.total)} · payé ${fmt(fPaid(a))}</div></div><button class="btn ghost sm" onclick="go('facture','${a.id}')">Voir</button></div>
+      <div class="row"><div><div class="t">${esc(b.num)} · ${esc(b.client)}</div><div class="s">${dfr(b.date)} · ${fmt(b.total)} · payé ${fmt(fPaid(b))}</div></div><button class="btn ghost sm" onclick="go('facture','${b.id}')">Voir</button></div>`;
+    step=`<div class="card"><h3>2. Choisir les informations à garder</h3>${fields.map(([k,l])=>{const o=fuOpts(k);return o.length>1?`<label>${l}</label><div class="chips">${o.map(v=>`<button class="chip ${FU.ch[k]===v?'on':''}" onclick='FU.ch["${k}"]=${JSON.stringify(v).replace(/'/g,"&#39;")};render()'>${esc(v)}</button>`).join('')}</div>`:o.length?`<div class="row"><span>${l}</span><b>${esc(o[0])}</b></div>`:''}).join('')}
+      <div class="muted" style="margin-top:8px">Les mesures sont réunies (en cas de doublon, celles du client gardé pour le nom l'emportent). ${fs.length} facture${fs.length>1?'s':''} et ${S.commandes.filter(c=>FU.sel.includes(c.clientId)).length} commande(s) iront dans un seul dossier.</div>
+      <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" ${FU.nomFact?'checked':''} onchange="FU.nomFact=this.checked" style="width:22px;height:22px"> Mettre aussi ce nom sur les anciennes factures</label></div>
+    <div class="card"><h3>3. Vérification des doublons de factures</h3>
+      ${D2.sameNum.length?`<div class="hint" style="background:var(--warnbg);color:var(--warn);font-weight:700">${D2.sameNum.length} facture(s) avec le même numéro : supprimez ou corrigez le doublon avant de fusionner.</div>${D2.sameNum.map(([a,b])=>dl(a,b)).join('')}`:''}
+      ${D2.sameAmt.length?`<div class="hint" style="background:#fbf0d9;color:#8a5b00;font-weight:700">${D2.sameAmt.length} paire(s) de factures du même jour et du même montant : vérifiez qu'il ne s'agit pas de la même facture saisie deux fois.</div>${D2.sameAmt.map(([a,b])=>dl(a,b)).join('')}
+        <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" ${FU.ok?'checked':''} onchange="FU.ok=this.checked;render()" style="width:22px;height:22px"> J'ai vérifié : ce sont bien des factures différentes</label>`:''}
+      ${!D2.sameNum.length&&!D2.sameAmt.length?'<div class="hint" style="background:var(--okbg);color:var(--ok);font-weight:700">Aucun doublon de facture détecté.</div>':''}</div>
+    ${D2.sameNum.length||(D2.sameAmt.length&&!FU.ok)?'<button class="btn" disabled style="opacity:.5">Fusionner (vérification à terminer)</button>':`<button class="btn ok" onclick="doFusion(this)">Fusionner ${FU.sel.length} clients en un seul dossier</button>`}`}
+  return `${back('clients')}<h2>Fusionner des clients</h2><div class="muted" style="margin:-8px 0 12px">Pour réunir les fiches d'une même personne (ex. « NDASH » et « NDEYE ASTOU »).</div>
+  <div class="card"><h3>1. Sélectionner les fiches à réunir ${FU.sel.length?`<span class="tag">${FU.sel.length} choisie${FU.sel.length>1?'s':''}</span>`:''}</h3>
+  <input placeholder="Rechercher un nom ou un numéro" value="${esc(FU.q)}" oninput="FU.q=this.value;clearTimeout(window._fq);window._fq=setTimeout(()=>{render();const i=document.querySelector('#app input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)"><div style="height:6px"></div>
+  ${list.map(c=>`<label class="row" style="cursor:pointer"><div style="display:flex;gap:10px;align-items:center"><input type="checkbox" ${FU.sel.includes(c.id)?'checked':''} onchange="fuToggle('${c.id}')" style="width:22px;height:22px"><div><div class="t">${esc(c.nom)}</div><div class="s">${esc(c.tel||'Sans numéro')} · ${nf(c.id)} facture(s)</div></div></div></label>`).join('')}</div>
+  ${FU.sel.length===1?'<div class="muted">Sélectionnez au moins une autre fiche.</div>':''}${step}`};
+function doFusion(btn){const D2=fuDoublons();if(D2.sameNum.length||(D2.sameAmt.length&&!FU.ok))return;
+  const cs=FU.sel.map(id=>S.clients.find(c=>c.id===id)).filter(Boolean);if(cs.length<2)return;
+  const main=cs.find(c=>String(c.nom).trim()===FU.ch.nom)||cs[0];
+  if(!btn.dataset.c){btn.dataset.c=1;btn.textContent='Confirmer la fusion sous le nom « '+FU.ch.nom+' »';return}
+  const fs=fuFacts();const others=cs.filter(c=>c!==main);const oids=others.map(c=>c.id);
+  const mes={};[...others,main].forEach(c=>Object.entries(c.mesures||{}).forEach(([k,v])=>{if(v!==''&&v!=null)mes[k]=v}));
+  main.nom=FU.ch.nom||main.nom;main.tel=FU.ch.tel??main.tel;main.email=FU.ch.email??main.email;main.adresse=FU.ch.adresse??main.adresse;main.mesures=mes;
+  main.notes=[main.notes,...others.map(c=>c.notes)].filter(Boolean).join(' / ');{const ds=cs.map(c=>mesDate(c)).filter(Boolean).sort();if(ds.length){main.mesDate=ds.pop();main.maj=main.mesDate}}
+  fs.forEach(f=>{f.clientId=main.id;if(FU.nomFact)f.client=main.nom;if(main.tel&&!f.tel)f.tel=main.tel});
+  S.commandes.forEach(c=>{if(oids.includes(c.clientId)||c.clientId===main.id){c.clientId=main.id;c.client=main.nom;if(main.tel)c.tel=main.tel}});
+  (S.credits||[]).forEach(x=>{if(oids.includes(x.key)||oids.includes(x.clientId)){x.key=main.id;x.clientId=main.id;x.client=main.nom}});
+  if(S.relances){const d=[main.id,...oids].map(i=>S.relances[i]).filter(Boolean).sort().pop();oids.forEach(i=>delete S.relances[i]);if(d)S.relances[main.id]=d}
+  S.clients=S.clients.filter(c=>!oids.includes(c.id));save();toast(cs.length+' fiches réunies : '+main.nom);FU={sel:[],q:'',ch:{},nomFact:false,ok:false};go('client',main.id)}
+const _vClientsFu=V.clients;
+V.clients=(q)=>{const h=_vClientsFu(q);if(isT()||!canManage())return h;
+  const byTel={};S.clients.forEach(c=>{const t=String(c.tel||'').replace(/\D/g,'').slice(-9);if(t.length>=9)(byTel[t]=byTel[t]||[]).push(c)});const sug=Object.values(byTel).filter(a=>a.length>1);
+  const card=`<div class="card"><button class="btn sec" onclick="FU={sel:[],q:'',ch:{},nomFact:false,ok:false};go('fusion')">Fusionner des clients (doublons)</button>${sug.length?`<div class="muted" style="margin-top:8px">Fiches avec le même numéro :</div>${sug.map(a=>`<div class="row tap" onclick='FU={sel:${JSON.stringify(a.map(c=>c.id))},q:"",ch:{},nomFact:false,ok:false};go("fusion")'><div><div class="t">${a.map(c=>esc(c.nom)).join(' + ')}</div><div class="s">${esc(a[0].tel)}</div></div><b>›</b></div>`).join('')}`:''}</div>`;
+  const i=h.indexOf('<div class="card">');return i>=0?h.slice(0,i)+card+h.slice(i):h+card};
+
+// ---------- Date de prise des mesures ----------
+function mesDate(cl){if(!cl)return '';const has=Object.values(cl.mesures||{}).some(v=>v);return has?(cl.mesDate||cl.maj||''):''}
+function mesAgeInfo(cl,court){const d=mesDate(cl);if(!d)return '';const j=Math.max(0,Math.round((new Date(today())-new Date(d))/864e5));
+  const mois=Math.floor(j/30.44),a=Math.floor(mois/12),r=mois%12;
+  const age=j<31?(j?j+' jour'+(j>1?'s':''):"aujourd'hui"):a?a+' an'+(a>1?'s':'')+(r?' et '+r+' mois':''):mois+' mois';
+  const niv=mois>=24?'warn':mois>=12?'gold':'ok';const conseil=mois>=24?'Plus de 2 ans : reprendre les mesures':mois>=12?"Plus d'un an : vérifier les mesures":'Mesures récentes';
+  if(court)return `mesures du ${dfr(d)} (${j<31&&!j?age:'il y a '+age})`;
+  return `<div class="hint mesage ${niv}"><b>Mesures prises le ${dfr(d)}</b>${j?' · il y a '+age:" · aujourd'hui"}${cl.mesDate?'':' (date approximative)'}<br>${conseil}</div>`}
+const _mesGrid=mesGrid;
+mesGrid=function(cl){const h=_mesGrid(cl);return (cl?mesAgeInfo(cl):'')+h};
+clInfo=function(){const cl=D.clientId&&S.clients.find(x=>x.id===D.clientId);if(!cl)return D.client?'Nouveau client : sa fiche sera créée':'';
+  const n=Object.values(cl.mesures||{}).filter(v=>v).length;return `Client connu · ${n?n+' '+mesAgeInfo(cl,true):'pas encore de mesures'}`};
 
 boot();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

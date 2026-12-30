@@ -12,7 +12,7 @@ function newTenue(o){return Object.assign({modele:'',qte:1,tissu:'',lignes:[],fa
 // ---- Calcul du prix : coût (tissu + façon + extras) + frais de l'atelier, puis marge de la commande ----
 const normM=m=>String(m||'').trim().toLowerCase().replace(/\s+/g,' ');
 function tCout(t){const tis=t.tissuClient?0:(+t.tissu||0);return (tis+(+t.facon||0)+(+t.extras||0))*(1+(+S.set.fg||0)/100)}
-function tConseil(t){const m=Math.min(+D.marge||0,90);const c=tCout(t);return c?up500(c/(1-m/100)):0}
+function tConseil(t){const m=Math.max(+D.marge||0,0);const c=tCout(t);return c?up500(c*(1+m/100)):0}
 function tPrix(t){return t.manuel?(+t.prix||0):tConseil(t)}
 function bonTotal(){return D.tenues.reduce((s,t)=>s+tPrix(t)*Math.max(1,+t.qte||1),0)+(D.livMode==='Livraison'?(+D.fraisLiv||0):0)}
 function updT(i){const t=D.tenues[i];const e=document.getElementById('tc'+i),p=document.getElementById('tp'+i);if(!t)return;
@@ -33,8 +33,8 @@ V.bonForm=()=>{const tl=S.set.tailleurs;if(D.marge==null)D.marge=S.set.marge;con
   <div id="clInfo" class="muted" style="margin-top:6px">${clInfo()}</div>
   <div class="grid2"><div><label>Téléphone (WhatsApp)</label><input id="ftel" type="tel" inputmode="tel" value="${esc(D.tel)}" oninput="D.tel=this.value" placeholder="77 123 45 67"></div>
   <div><label>Date promise</label><input type="date" value="${D.livraison}" oninput="D.livraison=this.value"></div></div></div>`}
-  <div class="card"><h3>📊 Marge de la commande</h3><div class="chips">${[30,40,50,60].map(m=>`<button class="chip ${+D.marge===m?'on':''}" onclick="D.marge=${m};D.tenues.forEach(t=>t.manuel=false);render()">${m} %</button>`).join('')}</div>
-  <div class="muted" style="margin-top:6px">Prix conseillé = (tissu + façon + extras + ${S.set.fg} % de frais d'atelier) avec ${D.marge} % de marge, arrondi aux 500 F.</div></div>
+  <div class="card"><h3>📊 Marge de la commande</h3><div class="chips">${[30,40,50,60,70,80,90,100].map(m=>`<button class="chip ${+D.marge===m?'on':''}" onclick="D.marge=${m};D.tenues.forEach(t=>t.manuel=false);render()">${m} %</button>`).join('')}</div>
+  <div class="muted" style="margin-top:6px">Prix conseillé = (tissu + façon + extras + ${S.set.fg} % de frais d'atelier) + ${D.marge} % de marge sur ce coût, arrondi aux 500 F. Ex. : coût 10 000 F + 100 % = 20 000 F.</div></div>
   <datalist id="mtypes">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   ${D.tenues.map((t,i)=>`<div class="card tenue"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><h3 style="margin:0">👗 Tenue ${i+1}</h3>
     <span>${D.tenues.length>1?`<button class="btn ghost sm" onclick="D.tenues.splice(${i},1);render()">Retirer</button>`:''}</span></div>

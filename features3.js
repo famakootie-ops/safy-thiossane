@@ -25,7 +25,7 @@ V.kpi=(p)=>{const [k,m0]=String(p||'enc|').split('|');const m=m0||today().slice(
     const fs=S.factures.filter(f=>fReste(f)>0).map(f=>({d:f.date,t:esc(f.client||'Client'),s:`Facture ${f.num} du ${dfr(f.date)} · ${fLabel(fStat(f))}`,v:fReste(f),c:`go('facture','${f.id}')`}));
     const sc=cs.reduce((s,r)=>s+r.v,0),sf=fs.reduce((s,r)=>s+r.v,0);tot=sc+sf;
     const sec=(h,arr,st)=>`<div class="card"><h3>${h} <span class="muted" style="font-weight:400">(${arr.length})</span></h3><div class="kpisub">${fmt(st)}</div>${arr.sort((a,b)=>b.v-a.v).map(r=>kpiRow(r.t,r.s,r.v,r.c,'warn')).join('')||'<p class="muted">Rien.</p>'}</div>`;
-    return `${back('accueil')}<h2>${KPI_T.reste}</h2>${tabs}<div class="kpi kpibig"><small>Total à encaisser</small><b style="color:var(--warn)">${fmt(tot)}</b></div>
+    return `${back('accueil')}<h2>${KPI_T.reste}</h2>${tabs}${canManage()?`<button class="btn sec" onclick="go('recouvrement')">Ouvrir le recouvrement (relances par client)</button>`:''}<div class="kpi kpibig"><small>Total à encaisser</small><b style="color:var(--warn)">${fmt(tot)}</b></div>
     ${sec('Commandes en cours',cs,sc)}${sec('Factures non soldées',fs,sf)}`;
   }
   tot=rows.reduce((s,r)=>s+r.v,0);rows.sort((a,b)=>b.d.localeCompare(a.d));

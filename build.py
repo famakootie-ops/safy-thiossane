@@ -84,12 +84,23 @@ rep('<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</butt
     '<button onclick="openCommande()"><span>✂️</span>Nouvelle commande</button><button onclick="openVente()"><span>🛍️</span>Vente boutique</button><button onclick="go(\'termine\')"><span>✅</span>Travail des tailleurs</button>${canManage()?`<button onclick="go(\'tailleurs\')"><span>🧑🏾‍🔧</span>Tailleurs et paie</button>`:\'\'}</div>')
 rep("['tailleurs','🧑🏾‍🔧','Tailleurs','Façons à payer par tailleur']","...(canManage()?[['tailleurs','🧑🏾‍🔧','Tailleurs et paie','Liste des tailleurs, paie de la semaine']]:[['termine','✅','Travail des tailleurs','Tenues et travaux terminés']])")
 k=out.rindex('\nboot();')
-out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features2.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features3.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features4.js').read_text(encoding='utf-8')+out[k:]
+out=out[:k]+'\n'+pathlib.Path('features.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features2.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features3.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features4.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features5.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features6.js').read_text(encoding='utf-8')+'\n'+pathlib.Path('features7.js').read_text(encoding='utf-8')+out[k:]
 # 8e. Tableau de bord cliquable
+rep("const m=Math.min(+c.marge||0,90);const conseil=up500(cout/(1-m/100));","const m=Math.max(+c.marge||0,0);const conseil=up500(cout*(1+m/100));")
+rep('<div class="chips" id="mchips">${[30,40,50,60].map','<div class="chips" id="mchips">${[30,40,50,60,70,80,90,100].map')
+rep("(${mr} % du prix)","(+${r.cout?Math.round(b/r.cout*100):0} % sur le coût)")
+rep("const mg=m.prix?Math.round((m.prix-m.cout)/m.prix*100):0;","const mg=m.cout?Math.round((m.prix-m.cout)/m.cout*100):0;")
+rep("c.maj=today();c.par=quiSaisit(cmd&&cmd.tailleur);","c.maj=today();c.mesDate=today();c.par=quiSaisit(cmd&&cmd.tailleur);")
+rep("const fReste=f=>Math.max((+f.total||0)-fPaid(f),0);","const fPerte=f=>(f.pertes||[]).reduce((s,p)=>s+(+p.montant||0),0);const fReste=f=>Math.max((+f.total||0)-fPaid(f)-fPerte(f),0);")
+rep("const fStat=f=>{const p=fPaid(f);return p>=(+f.total||0)-0.5?'Payée':p>0?'Partielle':'Impayée'};","const fStat=f=>{const p=fPaid(f);if(p>=(+f.total||0)-0.5)return 'Payée';if(fPerte(f)&&p+fPerte(f)>=(+f.total||0)-0.5)return 'Perte';return p>0?'Partielle':'Impayée'};")
+rep("const FCLS={'Payée':'ok','Partielle':'gold','Impayée':'warn'};","const FCLS={'Payée':'ok','Partielle':'gold','Impayée':'warn','Perte':'warn'};")
+rep("const fLabel=s=>s==='Partielle'","const fLabel=s=>s==='Perte'?'Passée en perte':s==='Partielle'")
+rep("...(isAdmin()?[['compta'","...(canManage()?[['recouvrement','💰','Recouvrement','Clients qui doivent, relevés à envoyer par WhatsApp']]:[]),...(isAdmin()?[['compta'")
 rep("const enc=S.factures.reduce((s,f)=>s+(f.paiements||[]).filter(p=>p.date.slice(0,7)===m).reduce((x,p)=>x+p.montant,0),0)+S.commandes.reduce((s,c)=>s+c.avances.filter(a=>a.date.slice(0,7)===m).reduce((x,a)=>x+a.montant,0),0);","const enc=encMois(m);")
 for kk,lib in [('ca','Ventes facturées ce mois'),('enc','Argent encaissé ce mois'),('ach','Achats ce mois'),('reste','Reste à encaisser (commandes + factures)')]:
   rep('<div class="kpi"><small>'+lib+'</small>','<div class="kpi kpilink" onclick="openKpi(\''+kk+'\')"><small>'+lib+'</small>')
 
+out=out.replace(":'Non payée'}</span>",":st==='Perte'?'En perte':'Non payée'}</span>")
 # 9. Ajustements mobile
 rep('</style>\n</head>', pathlib.Path('mobile.css').read_text(encoding='utf-8') + '</style>\n</head>')
 
